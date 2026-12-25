@@ -1,0 +1,24 @@
+classDiagram
+ direction LR
+ class AuthService { +register(name, email, password) User
+ +login(email, password) Token }
+ class ProfileService { +updateProfile(userId, changes)
+ +deleteAccount(userId) }
+ class ExerciseService { +search(filters) Exercise[]
+ +saveExercise(data)
+ +deactivate(exerciseId) }
+ class WorkoutService { +startSession(userId, splitDayId) WorkoutSession
+ +logSet(sessionId, exerciseId, weight, reps) WorkoutSet
+ +updateSet(setId, weight, reps)
+ +deleteSet(setId)
+ +finishSession(sessionId)
+ +discardSession(sessionId)
+ -isPersonalRecord(set) bool }
+ class OverloadService { +suggestWeight(userId, splitExerciseId) Decimal }
+ class FormCheckService { +saveResult(userId, result) FormCheck }
+ class RecoveryService { +logDay(userId, sleep, water) RecoveryLog
+ +reportPain(userId, jointId, severity, note)
+ +resolveInjury(injuryId)
+ -calculateScore(sleep, water, streak) int }
+ class ProgressService { +getProgress(userId, period) Progress }
+ WorkoutService ..> OverloadService

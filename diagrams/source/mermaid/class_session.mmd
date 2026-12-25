@@ -1,0 +1,34 @@
+classDiagram
+ direction TB
+ class User { -int userId
+ +String fullName }
+ class SplitDay { +int dayNumber
+ +String name }
+ class WorkoutSession { +SessionStatus status
+ +DateTime startedAt
+ +DateTime finishedAt
+ +totalVolume() Decimal
+ +finish()
+ +discard() }
+ class WorkoutSet { +int setNumber
+ +Decimal weightKg
+ +int reps
+ +bool isPr
+ +DateTime loggedAt
+ +volume() Decimal }
+ class Exercise { +String nameEn
+ +bool supportsFormCheck }
+ class FormCheck { +int totalReps
+ +int correctReps
+ +DateTime createdAt
+ +accuracy() Decimal }
+ class FormCheckError { +String errorCode
+ +int repCount }
+ User "1" *-- "0..*" WorkoutSession
+ User "1" *-- "0..*" FormCheck
+ WorkoutSession "0..*" --> "0..1" SplitDay
+ WorkoutSession "1" *-- "0..*" WorkoutSet
+ WorkoutSet "0..*" --> "1" Exercise
+ FormCheck "0..*" --> "0..1" WorkoutSession
+ FormCheck "0..*" --> "1" Exercise
+ FormCheck "1" *-- "0..*" FormCheckError

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+node_modules/
+.env
+source/_work/
+diagrams/source/_work/

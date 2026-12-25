@@ -1,0 +1,46 @@
+erDiagram
+    users ||--|| profiles : "has"
+    exercises ||--o{ exercise_muscles : "trains"
+    muscle_groups ||--o{ exercise_muscles : "is trained in"
+    exercises ||--o{ exercise_joints : "loads"
+    joints ||--o{ exercise_joints : "is loaded in"
+    users ||--o{ injuries : "reports"
+    joints ||--o{ injuries : "is affected by"
+    users ||--o{ workout_splits : "owns"
+    workout_splits ||--o{ split_days : "contains"
+    split_days ||--o{ split_exercises : "contains"
+    exercises ||--o{ split_exercises : "is planned in"
+    users ||--o{ workout_sessions : "performs"
+    split_days |o--o{ workout_sessions : "is trained in"
+    workout_sessions ||--o{ workout_sets : "contains"
+    exercises ||--o{ workout_sets : "is logged in"
+    users ||--o{ form_checks : "takes"
+    exercises ||--o{ form_checks : "is checked in"
+    workout_sessions |o--o{ form_checks : "may include"
+    form_checks ||--o{ form_check_errors : "lists"
+    users ||--o{ meals : "eats"
+    meals ||--|{ meal_items : "contains"
+    users ||--o{ recovery_logs : "logs"
+    users ||--o{ chat_messages : "exchanges"
+    users ||--o{ coach_memories : "is described by"
+    chat_messages |o--o{ coach_memories : "is source of"
+    users
+    profiles
+    muscle_groups
+    joints
+    exercises
+    exercise_muscles
+    exercise_joints
+    injuries
+    workout_splits
+    split_days
+    split_exercises
+    workout_sessions
+    workout_sets
+    form_checks
+    form_check_errors
+    meals
+    meal_items
+    recovery_logs
+    chat_messages
+    coach_memories

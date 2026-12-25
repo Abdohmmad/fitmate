@@ -1,0 +1,87 @@
+erDiagram
+    users ||--|| profiles : "has"
+    users ||--o{ injuries : "reports"
+    joints ||--o{ injuries : "is affected by"
+    users ||--o{ meals : "eats"
+    meals ||--|{ meal_items : "contains"
+    users ||--o{ recovery_logs : "logs"
+    users ||--o{ chat_messages : "exchanges"
+    users ||--o{ coach_memories : "is described by"
+    chat_messages |o--o{ coach_memories : "is source of"
+    users {
+        int user_id PK
+        nvarchar full_name
+        nvarchar email UK
+        nvarchar password_hash
+        nvarchar role
+        datetime2 created_at
+    }
+    profiles {
+        int user_id PK, FK
+        nvarchar goal
+        nvarchar experience_level
+        tinyint days_per_week
+        nvarchar equipment
+        decimal height_cm
+        decimal weight_kg
+        nchar language
+        nchar weight_unit
+        nvarchar theme
+        nvarchar coach_personality
+        bit onboarding_completed
+    }
+    injuries {
+        int injury_id PK
+        int user_id FK
+        int joint_id FK
+        nvarchar severity
+        nvarchar note
+        datetime2 reported_at
+        datetime2 resolved_at
+    }
+    joints {
+        int joint_id PK
+        nvarchar name_en UK
+        nvarchar name_ar UK
+    }
+    chat_messages {
+        bigint message_id PK
+        int user_id FK
+        nvarchar sender
+        nvarchar content
+        datetime2 sent_at
+    }
+    coach_memories {
+        int memory_id PK
+        int user_id FK
+        bigint source_message_id FK
+        nvarchar fact
+        datetime2 created_at
+    }
+    recovery_logs {
+        int recovery_id PK
+        int user_id FK
+        date log_date
+        decimal sleep_hours
+        int water_ml
+        int streak_days
+        tinyint score
+    }
+    meals {
+        int meal_id PK
+        int user_id FK
+        nvarchar meal_type
+        nvarchar source
+        nvarchar photo_url
+        datetime2 eaten_at
+    }
+    meal_items {
+        int meal_item_id PK
+        int meal_id FK
+        nvarchar food_name
+        decimal quantity_g
+        decimal calories
+        decimal protein_g
+        decimal carbs_g
+        decimal fat_g
+    }

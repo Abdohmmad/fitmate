@@ -1,0 +1,14 @@
+stateDiagram-v2
+ state "Entering manually" as E
+ state "Analyzing photo" as A
+ state "Waiting for confirmation" as W
+ state "Saved" as S
+ [*] --> A : photo taken
+ [*] --> E : manual entry
+ A --> W : estimate received
+ A --> E : estimate failed
+ E --> W : foods entered
+ W --> W : edit values
+ W --> S : confirm
+ W --> [*] : cancel
+ S --> [*]

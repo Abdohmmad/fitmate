@@ -1,0 +1,7 @@
+stateDiagram-v2
+ [*] --> in_progress : start session
+ in_progress --> in_progress : log, edit or delete set
+ in_progress --> completed : finish
+ in_progress --> discarded : discard
+ completed --> [*]
+ discarded --> [*]

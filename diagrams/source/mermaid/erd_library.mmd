@@ -1,0 +1,63 @@
+erDiagram
+    exercises ||--o{ exercise_muscles : "trains"
+    muscle_groups ||--o{ exercise_muscles : "is trained in"
+    exercises ||--o{ exercise_joints : "loads"
+    joints ||--o{ exercise_joints : "is loaded in"
+    workout_splits ||--o{ split_days : "contains"
+    split_days ||--o{ split_exercises : "contains"
+    exercises ||--o{ split_exercises : "is planned in"
+    muscle_groups {
+        int muscle_group_id PK
+        nvarchar name_en UK
+        nvarchar name_ar UK
+    }
+    exercise_muscles {
+        int exercise_id PK, FK
+        int muscle_group_id PK, FK
+        bit is_primary
+    }
+    exercises {
+        int exercise_id PK
+        nvarchar name_en UK
+        nvarchar name_ar
+        nvarchar description_en
+        nvarchar description_ar
+        nvarchar equipment
+        nvarchar difficulty
+        nvarchar media_url
+        bit supports_form_check
+        bit is_active
+    }
+    exercise_joints {
+        int exercise_id PK, FK
+        int joint_id PK, FK
+    }
+    joints {
+        int joint_id PK
+        nvarchar name_en UK
+        nvarchar name_ar UK
+    }
+    workout_splits {
+        int split_id PK
+        int user_id FK
+        nvarchar name
+        nvarchar source
+        nvarchar status
+        datetime2 created_at
+    }
+    split_days {
+        int split_day_id PK
+        int split_id FK
+        tinyint day_number
+        nvarchar name
+    }
+    split_exercises {
+        int split_exercise_id PK
+        int split_day_id FK
+        int exercise_id FK
+        tinyint position
+        tinyint target_sets
+        tinyint min_reps
+        tinyint max_reps
+        smallint rest_seconds
+    }

@@ -1,0 +1,28 @@
+classDiagram
+ direction LR
+ class PlanService { +generatePlan(userId) WorkoutSplit
+ +approvePlan(splitId)
+ +rejectPlan(splitId)
+ +saveSplit(userId, split) WorkoutSplit
+ +activateSplit(splitId)
+ -getAllowedExercises(userId) Exercise[]
+ -isValid(draft) bool
+ -buildRuleBasedPlan(profile) WorkoutSplit }
+ class NutritionService { +analyzePhoto(photo) MealItem[]
+ +saveMeal(userId, meal) Meal
+ +getDailyTotals(userId, date) Totals }
+ class CoachService { +reply(userId, text) ChatMessage
+ +completeOnboarding(userId, answers)
+ -buildContext(userId) Context
+ -saveFacts(userId, facts) }
+ class LlmClient { <<interface>>
+ +complete(prompt) String
+ +analyzeImage(photo, prompt) String }
+ class GeminiClient { -String apiKey
+ +complete(prompt) String
+ +analyzeImage(photo, prompt) String }
+ LlmClient <|.. GeminiClient
+ PlanService ..> LlmClient
+ NutritionService ..> LlmClient
+ CoachService ..> LlmClient
+ CoachService ..> PlanService

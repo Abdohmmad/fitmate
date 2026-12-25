@@ -1,0 +1,21 @@
+stateDiagram-v2
+ state "Standing" as S
+ state "Rep in progress" as R
+ state "Rep finished" as F
+ state "Correct" as C
+ state "Incorrect" as I
+ state "Not judged" as U
+ state check <<choice>>
+ [*] --> S
+ S --> R : knee angle below 145°
+ R --> S : body lost, or over 15 s
+ R --> F : knee angle above 153°
+ F --> S : dip too small or too short
+ F --> check : real rep
+ check --> I : knees in or not deep enough
+ check --> C : no error, facing camera
+ check --> U : depth fine, not facing camera
+ C --> S
+ I --> S
+ U --> S
+ S --> [*] : trainee stops

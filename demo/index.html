@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FitMate — Squat Form Demo</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">FM</span>
+      <div>
+        <h1>FitMate <span class="accent">Squat Coach</span></h1>
+        <p>ديمو تجريبي لخاصية الكاميرا — كشف الأداء الصحيح والغلط لحظيًا</p>
+      </div>
+    </div>
+    <div class="status-pill" id="statusPill"><span class="dot"></span><span id="statusText">جاري التحميل…</span></div>
+  </header>
+
+  <main class="layout">
+    <!-- Camera stage -->
+    <section class="stage-card">
+      <div class="stage" id="stage">
+        <canvas id="view" width="1280" height="720"></canvas>
+
+        <!-- Start screen -->
+        <div class="overlay start-screen" id="startScreen">
+          <div class="start-inner">
+            <div class="cam-icon">📷</div>
+            <h2>افتح الكاميرا وابدأ التمرين</h2>
+            <p>قف <b>مواجه الكاميرا</b> على بُعد 2–3 متر بحيث يظهر جسمك بالكامل (من الكتف للقدمين).</p>
+            <button class="btn primary" id="startBtn" disabled>جاري تحميل الموديل…</button>
+          </div>
+        </div>
+
+        <!-- Form badge -->
+        <div class="badge hidden" id="formBadge">
+          <span class="badge-icon" id="badgeIcon">•</span>
+          <span class="badge-text" id="badgeText">في انتظار الحركة</span>
+        </div>
+
+        <!-- Rep counter -->
+        <div class="reps-pill hidden" id="repsPill">
+          <span class="reps-label">العدّات</span>
+          <span class="reps-num" id="repCount">0</span>
+        </div>
+
+        <!-- Last rep result -->
+        <div class="last-rep hidden" id="lastRep">
+          <span id="lastRepText">آخر عدة: —</span>
+        </div>
+      </div>
+
+      <div class="hint-bar" id="hintBar">
+        نصيحة: قف مواجه الكاميرا على بُعد 2–3 متر بحيث يظهر جسمك بالكامل. الداتا سيت بتقيّم غلطة «انحراف الركبة للداخل»، ودي بتظهر أوضح من قدام.
+      </div>
+    </section>
+
+    <!-- Side panel -->
+    <aside class="panel">
+      <div class="card">
+        <h3>حكم الموديل</h3>
+        <div class="model-row">
+          <div class="verdict" id="verdictBox">
+            <span class="verdict-label" id="verdictLabel">—</span>
+            <span class="verdict-sub" id="verdictSub">في انتظار بداية التمرين</span>
+          </div>
+          <div class="confidence">
+            <div class="conf-num" id="confNum">—</div>
+            <div class="conf-label">نسبة الصح</div>
+          </div>
+        </div>
+        <div class="conf-bar"><div class="conf-fill" id="confFill"></div></div>
+      </div>
+
+      <div class="card">
+        <h3>زوايا المفاصل <span class="mini" id="angleSideLabel">من نقاط MediaPipe (نفس طريقة الداتا)</span></h3>
+        <div class="angle-row">
+          <div class="angle-head"><span>زاوية الركبة</span><span id="kneeAngleVal">—</span></div>
+          <div class="meter"><div class="meter-fill blue" id="kneeMeter"></div><span class="marker" style="left: 37.5%"></span></div>
+          <div class="angle-note">أقل زاوية = عمق أكبر — لازم تنزل تحت 105° عشان العدّة تبقى كاملة</div>
+        </div>
+        <div class="angle-row">
+          <div class="angle-head"><span>زاوية الورك</span><span id="hipAngleVal">—</span></div>
+          <div class="meter"><div class="meter-fill purple" id="hipMeter"></div><span class="marker" style="left: 64.2%"></span></div>
+          <div class="angle-note">لازم تقل عن 137° (قاعدة الداتا سيت)</div>
+        </div>
+        <div class="angle-row">
+          <div class="angle-head"><span>ميل الظهر</span><span id="torsoAngleVal">—</span></div>
+          <div class="meter"><div class="meter-fill amber" id="torsoMeter"></div></div>
+          <div class="angle-note">من الرأسي — الظهر المفرود من غير ميلان زيادة</div>
+        </div>
+        <div class="angle-row">
+          <div class="angle-head"><span>عرض الركب / القدمين</span><span id="valgusVal">—</span></div>
+          <div class="meter"><div class="meter-fill green" id="valgusMeter"></div><span class="marker" style="left: 37.5%"></span></div>
+          <div class="angle-note">عرض الركبتين ÷ عرض الكاحلين — أقل من 0.85 = الركبة بتدخل لجوه (Knee valgus)</div>
+        </div>
+      </div>
+
+      <div class="card debug-card">
+        <h3>حالة الجلسة</h3>
+        <ul class="stats">
+          <li><span>حالة الجسم</span><b id="bodyState">—</b></li>
+          <li><span>جودة الـ Pose</span><b id="poseQuality">—</b></li>
+          <li><span>العدّات الصح</span><b id="bufCount">0 / 0</b></li>
+          <li><span>الـ FPS</span><b id="fpsVal">—</b></li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="foot">
+    <span>FitMate Demo • الموديل متدرب على <a href="https://www.kaggle.com/datasets/bangaji/attentiveskel-3d-weight-training-error-dataset" target="_blank" rel="noopener">AttentiveSkel-3D</a> (MIT)</span>
+    <span>Pose: MediaPipe BlazePose • حكم الهجين: موديل + عرض الزوايا</span>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

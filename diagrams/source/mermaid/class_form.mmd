@@ -1,0 +1,19 @@
+classDiagram
+ direction LR
+ class FormCheckView { +start()
+ +stop()
+ -showFeedback(result) }
+ class PoseLandmarker { <<MediaPipe>>
+ +detectForVideo(frame, time) Landmarks }
+ class RepJudge { +int reps
+ +int good
+ +update(landmarks, aspect, time) Result
+ +reset()
+ -assess() Assessment
+ -finish(time) Rep }
+ class SqModel { +bool ready
+ +load(url)
+ +predictWindow(frames) float }
+ FormCheckView --> PoseLandmarker
+ FormCheckView --> RepJudge
+ RepJudge --> SqModel

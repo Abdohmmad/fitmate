@@ -1,0 +1,56 @@
+classDiagram
+ direction TB
+ class User { -int userId
+ +String fullName
+ +String email
+ -String passwordHash
+ +Role role
+ +DateTime createdAt }
+ class Profile { +Goal goal
+ +Level experienceLevel
+ +int daysPerWeek
+ +Equipment equipment
+ +Decimal heightCm
+ +Decimal weightKg
+ +String language
+ +String weightUnit
+ +String theme
+ +Personality coachPersonality
+ +bool onboardingCompleted }
+ class Injury { +String severity
+ +String note
+ +DateTime reportedAt
+ +DateTime resolvedAt
+ +isActive() bool }
+ class RecoveryLog { +Date logDate
+ +Decimal sleepHours
+ +int waterMl
+ +int streakDays
+ +int score }
+ class ChatMessage { +String sender
+ +String content
+ +DateTime sentAt }
+ class CoachMemory { +String fact
+ +DateTime createdAt }
+ class Meal { +String mealType
+ +String source
+ +String photoUrl
+ +DateTime eatenAt
+ +totalCalories() Decimal }
+ class MealItem { +String foodName
+ +Decimal quantityG
+ +Decimal calories
+ +Decimal proteinG
+ +Decimal carbsG
+ +Decimal fatG }
+ class Joint { +String nameEn
+ +String nameAr }
+ User "1" *-- "1" Profile
+ User "1" *-- "0..*" Injury
+ User "1" *-- "0..*" RecoveryLog
+ User "1" *-- "0..*" ChatMessage
+ User "1" *-- "0..*" CoachMemory
+ User "1" *-- "0..*" Meal
+ Meal "1" *-- "1..*" MealItem
+ Injury "0..*" --> "1" Joint
+ CoachMemory "0..*" --> "0..1" ChatMessage : source

@@ -1,0 +1,6 @@
+stateDiagram-v2
+ [*] --> draft : split created or AI plan proposed
+ draft --> active : trainee approves or activates
+ draft --> [*] : trainee rejects, row deleted
+ active --> archived : another split is activated
+ archived --> active : trainee activates it again

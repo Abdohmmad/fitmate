@@ -1,0 +1,67 @@
+erDiagram
+    users ||--o{ workout_sessions : "performs"
+    split_days |o--o{ workout_sessions : "is trained in"
+    workout_sessions ||--o{ workout_sets : "contains"
+    exercises ||--o{ workout_sets : "is logged in"
+    users ||--o{ form_checks : "takes"
+    exercises ||--o{ form_checks : "is checked in"
+    workout_sessions |o--o{ form_checks : "may include"
+    form_checks ||--o{ form_check_errors : "lists"
+    users {
+        int user_id PK
+        nvarchar full_name
+        nvarchar email UK
+        nvarchar password_hash
+        nvarchar role
+        datetime2 created_at
+    }
+    split_days {
+        int split_day_id PK
+        int split_id FK
+        tinyint day_number
+        nvarchar name
+    }
+    workout_sessions {
+        int session_id PK
+        int user_id FK
+        int split_day_id FK
+        nvarchar status
+        datetime2 started_at
+        datetime2 finished_at
+    }
+    workout_sets {
+        int set_id PK
+        int session_id FK
+        int exercise_id FK
+        tinyint set_number
+        decimal weight_kg
+        smallint reps
+        bit is_pr
+        datetime2 logged_at
+    }
+    exercises {
+        int exercise_id PK
+        nvarchar name_en UK
+        nvarchar name_ar
+        nvarchar description_en
+        nvarchar description_ar
+        nvarchar equipment
+        nvarchar difficulty
+        nvarchar media_url
+        bit supports_form_check
+        bit is_active
+    }
+    form_checks {
+        int form_check_id PK
+        int user_id FK
+        int exercise_id FK
+        int session_id FK
+        smallint total_reps
+        smallint correct_reps
+        datetime2 created_at
+    }
+    form_check_errors {
+        int form_check_id PK, FK
+        nvarchar error_code PK
+        smallint rep_count
+    }
