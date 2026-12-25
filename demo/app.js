@@ -159,6 +159,9 @@ function loop() {
   // video frame (mirrored)
   const vw = v.videoWidth || 1280, vh = v.videoHeight || 720;
   if (el.view.width !== vw || el.view.height !== vh) { el.view.width = vw; el.view.height = vh; }
+  // the box takes the camera's shape (portrait on phones, changes on rotation)
+  const shape = `${vw} / ${vh}`;
+  if (el.stage.dataset.shape !== shape) { el.stage.dataset.shape = shape; el.stage.style.aspectRatio = shape; }
   ctx.save();
   ctx.scale(-1, 1); ctx.translate(-vw, 0);
   ctx.drawImage(v, 0, 0, vw, vh);
