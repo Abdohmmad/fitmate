@@ -1,7 +1,7 @@
 import { FilesetResolver, PoseLandmarker } from "./vendor/vision_bundle.mjs";
 import { bigFile, SIZES } from "./assets.js";
 import { SqModel } from "./model.js";
-import { RepJudge, RULES } from "./judge.js";
+import { RepJudge, RULES } from "./judge.js?v=fold1";
 
 /* ================= Config ================= */
 const CFG = {
@@ -39,6 +39,8 @@ const el = {
   torsoMeter: $("torsoMeter"), valgusMeter: $("valgusMeter"),
   bodyState: $("bodyState"), poseQuality: $("poseQuality"),
   bufCount: $("bufCount"), fpsVal: $("fpsVal"),
+  dbgPhase: $("dbgPhase"), dbgFold: $("dbgFold"), dbgLines: $("dbgLines"),
+  dbgRise: $("dbgRise"), dbgLast: $("dbgLast"), copyLog: $("copyLog"), logNote: $("logNote"),
 };
 const ctx = el.view.getContext("2d");
 
@@ -57,6 +59,8 @@ const state = {
   lastVideoTime: -1,
   lastRepResult: null,
   lastRepHideT: 0,
+  log: [],                 // the last ~40 s of what the counter saw, for "copy log"
+  dbgT: 0,
 
   // perf
   fps: 0, lastT: 0, fpsAcc: 0, fpsN: 0,
@@ -196,7 +200,8 @@ function loop() {
   drawSkeleton(lms2d, state.angles?.bentSide ?? "L");
 
   if (state.judge.visibilityProblem(lms2d)) {
-    state.judge.miss(now);
+    if (state.judge.miss(now)) showMissed("lost", now);
+    logFrame(now, null, "legs");
     state.verdict = null; state.prob = null; state.hint = "legs";
     updateStatusUI(now);
     requestAnimationFrame(loop);
@@ -209,16 +214,20 @@ function loop() {
   state.verdict = r.verdict;
   state.prob = r.prob;
   state.frontal = r.frontal;
-  state.hint = r.hint ?? (!r.active && !r.frontal ? "face" : null);
+  state.hint = r.hint ?? (!r.ready ? "wait" : !r.active && !r.frontal ? "face" : null);
   updateAngleUI(r.angles, r.frontal, r.active);
   if (r.rep) showRep(r.rep, now);
+  else if (r.missed) showMissed(r.missed, now);
+  logFrame(now, r, r.rep ? "rep:" + r.rep.result : r.missed ? "missed:" + r.missed : null);
+  updateDebugUI(r, now);
 
   updateStatusUI(now);
   requestAnimationFrame(loop);
 }
 
 function onNoPose(now) {
-  state.judge.miss(now);
+  if (state.judge.miss(now)) showMissed("lost", now);
+  logFrame(now, null, "no_pose");
   state.verdict = null; state.prob = null; state.hint = "none";
   el.bodyState.textContent = "مش شايفينك";
   updateStatusUI(now);
@@ -228,6 +237,64 @@ const REP_ERRORS = {
   valgus: "الركبة بتدخل لجوه، افتح ركبك",
   shallow: "النزول ناقص، انزل أكتر",
 };
+
+// why a movement was not counted: the page always says it, so nothing feels random
+const MISSED = {
+  shallow: "ما اتعدتش: انزل أكتر",
+  no_drop: "ما اتعدتش: وسطك ما نزلش",
+  feet: "ما اتعدتش: رجلك اترفعت من الأرض",
+  no_stand: "ما اتعدتش: اقف على آخرك بعد كل عدّة",
+  lost: "ما اتعدتش: رجلك خرجت من الصورة",
+};
+
+function showMissed(why, now) {
+  state.lastRepResult = "missed";
+  state.lastRepHideT = now + 3000;
+  el.lastRep.classList.remove("hidden", "good", "bad");
+  el.lastRepText.textContent = MISSED[why] ?? "ما اتعدتش";
+  el.dbgLast.textContent = MISSED[why] ?? why;
+}
+
+/* ================= diagnostics ================= */
+const PHASES = { wait: "مستني تقف معتدل", up: "واقف، جاهز", down: "في عدّة" };
+
+function logFrame(now, r, event) {
+  const g = r?.legs;
+  const f = (x) => (x == null ? null : Math.round(x * 100) / 100);
+  state.log.push([Math.round(now), r ? r.phase : null, f(g?.foldL), f(g?.foldR), f(g?.rise),
+    g ? +g.upright : null, f(g?.stand), f(g?.start), f(g?.attempt), event]);
+  while (state.log.length && now - state.log[0][0] > 40000) state.log.shift();
+}
+
+function updateDebugUI(r, now) {
+  if (now - state.dbgT < 120) return;   // ~8 times a second is plenty to read
+  state.dbgT = now;
+  const g = r.legs, n = (x) => x.toFixed(2);
+  el.dbgPhase.textContent = PHASES[r.phase] ?? r.phase;
+  el.dbgFold.textContent = `${n(g.foldL)} / ${n(g.foldR)}`;
+  el.dbgLines.textContent = `${n(g.stand)} / ${n(g.start)}`;
+  el.dbgRise.textContent = g.rise > state.judge.r.footRise ? "أيوه" : "لأ";
+}
+
+async function copyLog() {
+  const text = JSON.stringify({
+    v: 1, fps: Math.round(state.fps || 0), reps: state.judge?.reps ?? 0, ua: navigator.userAgent,
+    cols: ["t", "phase", "foldL", "foldR", "rise", "upright", "stand", "start", "attempt", "event"],
+    rows: state.log,
+  });
+  let ok = true;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch { ok = false; } finally { ta.remove(); }
+  }
+  el.logNote.textContent = ok
+    ? `اتنسخ (${state.log.length} فريم). ابعته في الشات`
+    : "النسخ ما اشتغلش على المتصفح ده";
+}
+el.copyLog.addEventListener("click", copyLog);
 
 function showRep(rep, now) {
   el.repCount.textContent = state.judge.reps;
@@ -242,6 +309,7 @@ function showRep(rep, now) {
   el.lastRep.classList.remove("hidden", "good", "bad");
   if (rep.result !== "unsure") el.lastRep.classList.add(rep.result);
   el.lastRepText.textContent = `عدة ${rep.n}: ${text}`;
+  el.dbgLast.textContent = `اتعدت (${rep.result === "good" ? "صح" : rep.result === "bad" ? "غلط" : "مش متأكد"})`;
 }
 
 /* ================= Drawing ================= */
@@ -314,6 +382,7 @@ function updateAngleUI(a, frontal, active) {
 }
 
 const HINTS = {
+  wait: "اقف معتدل وثابت عشان نبدأ العد",
   none: "مش شايفك، قف قدام الكاميرا",
   legs: "ارجع لورا لحد ما رجلك كلها تبان",
   face: "لف وواجه الكاميرا",

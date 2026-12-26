@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FitMate — Squat Form Demo</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=fold1" />
 </head>
 <body>
   <header class="topbar">
@@ -79,7 +79,7 @@
         <div class="angle-row">
           <div class="angle-head"><span>زاوية الركبة</span><span id="kneeAngleVal">—</span></div>
           <div class="meter"><div class="meter-fill blue" id="kneeMeter"></div><span class="marker" style="left: 37.5%"></span></div>
-          <div class="angle-note">أقل زاوية = عمق أكبر. العمق بيتحسب من نزول الورك، مش من الزاوية دي</div>
+          <div class="angle-note">أقل زاوية = عمق أكبر. العدّة بتتحسب لما الرجلين الاتنين يتثنوا ووسطك ينزل وترجع تقف</div>
         </div>
         <div class="angle-row">
           <div class="angle-head"><span>زاوية الورك</span><span id="hipAngleVal">—</span></div>
@@ -107,6 +107,19 @@
           <li><span>الـ FPS</span><b id="fpsVal">—</b></li>
         </ul>
       </div>
+
+      <div class="card debug-card">
+        <h3>تشخيص العدّ</h3>
+        <ul class="stats">
+          <li><span>الحالة</span><b id="dbgPhase">—</b></li>
+          <li><span>ثني الرجلين (شمال / يمين)</span><b id="dbgFold" dir="ltr">—</b></li>
+          <li><span>خط الوقوف / بداية العدّة</span><b id="dbgLines" dir="ltr">—</b></li>
+          <li><span>القدم اترفعت؟</span><b id="dbgRise">—</b></li>
+          <li><span>آخر قرار</span><b id="dbgLast">—</b></li>
+        </ul>
+        <button class="btn log-btn" id="copyLog" type="button">انسخ لوج آخر 40 ثانية</button>
+        <p class="log-note" id="logNote">لو العدّ غلط، دوس هنا وابعت اللي اتنسخ</p>
+      </div>
     </aside>
   </main>
 
@@ -115,6 +128,6 @@
     <span>Pose: MediaPipe BlazePose • حكم الهجين: موديل + عرض الزوايا</span>
   </footer>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=fold1"></script>
 </body>
 </html>

@@ -16,7 +16,13 @@ for (const c of cases) {
     const r = j.update(lms, c.aspect, (t += 1000 / c.fps)).rep;
     if (r) out.push(r.result === "bad" ? r.errors.join("+") : r.result);
   }
-  const ok = JSON.stringify(out) === JSON.stringify(c.expect);
+  // The "shallow" cases are quarter-depth dips (the fold drops only 0.08-0.15). They must
+  // never pass as good: counted as shallow, or not counted at all (the page then says
+  // "go deeper"). Counting every one of them would also count lifting one leg; see
+  // training/test_reps.mjs.
+  const ok = c.group === "shallow"
+    ? out.every((x) => x.includes("shallow"))
+    : JSON.stringify(out) === JSON.stringify(c.expect);
   const g = (tally[c.group] ??= [0, 0]); g[1]++; if (ok) g[0]++; else { fail++; if (fail < 12) console.log("MISS", c.group, c.info, "got", out, "want", c.expect); }
 }
 for (const [k, [a, b]] of Object.entries(tally)) console.log(`${k}: ${a}/${b}`);
