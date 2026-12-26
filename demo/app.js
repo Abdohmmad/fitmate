@@ -1,6 +1,6 @@
 import { FilesetResolver, PoseLandmarker } from "./vendor/vision_bundle.mjs";
 import { SqModel } from "./model.js";
-import { RepJudge, RULES } from "./judge.js";
+import { RepJudge, RULES } from "./judge.js?v=3";
 
 /* ================= Config ================= */
 const CFG = {
@@ -31,7 +31,7 @@ const el = {
   lastRep: $("lastRep"), lastRepText: $("lastRepText"),
   stage: $("stage"), view: $("view"),
   depth: $("depth"), depthFill: $("depthFill"),
-  live: $("live"), liveKnee: $("liveKnee"), liveKnees: $("liveKnees"),
+  live: $("live"), liveKnee: $("liveKnee"), liveKnees: $("liveKnees"), liveFps: $("liveFps"),
   goodCount: $("goodCount"), badCount: $("badCount"),
   verdictLabel: $("verdictLabel"), verdictSub: $("verdictSub"),
   confNum: $("confNum"), confFill: $("confFill"),
@@ -155,7 +155,7 @@ function loop() {
     if (state.fpsN >= 15) {
       state.fps = 1000 / (state.fpsAcc / state.fpsN);
       state.fpsAcc = 0; state.fpsN = 0;
-      el.fpsVal.textContent = state.fps.toFixed(0);
+      el.fpsVal.textContent = el.liveFps.textContent = state.fps.toFixed(0);
     }
   }
   state.lastT = now;
@@ -185,7 +185,7 @@ function loop() {
   drawSkeleton(lms2d, state.angles?.bentSide ?? "L");
 
   if (state.judge.visibilityProblem(lms2d)) {
-    state.judge.miss(now);
+    if (state.judge.miss(now)) showMissed("lost", now);
     state.verdict = null; state.prob = null; state.hint = "legs";
     updateDepth(null); updateLive(null);
     updateStatusUI(now);
@@ -202,13 +202,14 @@ function loop() {
   state.hint = r.hint ?? (!r.active && !r.frontal ? "face" : null);
   updateAngleUI(r.angles, r.frontal, r.active);
   if (r.rep) showRep(r.rep, now);
+  else if (r.missed) showMissed(r.missed, now);
 
   updateStatusUI(now);
   requestAnimationFrame(loop);
 }
 
 function onNoPose(now) {
-  state.judge.miss(now);
+  if (state.judge.miss(now)) showMissed("lost", now);
   state.verdict = null; state.prob = null; state.hint = "none";
   el.bodyState.textContent = "مش شايفينك";
   updateDepth(null); updateLive(null);
@@ -219,6 +220,19 @@ const REP_ERRORS = {
   valgus: "الركبة لجوه",
   shallow: "النزول ناقص",
 };
+
+const MISSED = {
+  shallow: "ما اتعدتش، انزل أكتر",
+  no_stand: "ما اتعدتش، اقف على آخرك",
+  lost: "ما اتعدتش، رجلك خرجت من الصورة",
+};
+
+function showMissed(why, now) {
+  state.lastRepResult = "missed";
+  state.lastRepHideT = now + 3500;
+  el.lastRep.classList.remove("hidden", "good", "bad");
+  el.lastRepText.textContent = MISSED[why];
+}
 
 function showRep(rep, now) {
   el.repCount.textContent = state.judge.reps;

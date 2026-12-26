@@ -13,8 +13,8 @@
   --good: #00e676;
   --bad: #ff6b6b;
   --ease: cubic-bezier(.22, 1, .36, 1);
-  --sans: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
-  --mono: "IBM Plex Mono", Consolas, monospace;
+  --sans: "Cairo", "Segoe UI", Tahoma, system-ui, sans-serif;   /* the font of the FitMate design */
+  --mono: var(--sans);
 }
 
 * { box-sizing: border-box; }
@@ -81,18 +81,21 @@ h1, h2, h3, p { margin: 0; }
 .btn:active:not(:disabled) { transform: scale(.98); }
 .btn:disabled { background: var(--raised); color: var(--secondary); cursor: wait; }
 
-/* Everything over the picture stays see-through: one faint panel, one gauge, one bar */
-.hud, .depth, .dock { pointer-events: none; text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 8px rgba(0, 0, 0, .6); }
-.hud { position: absolute; top: 12px; right: 12px; width: 112px; padding: 8px 12px; border-radius: 12px; }
-.hud:has(.reps-pill:not(.hidden)) { background: rgba(18, 20, 24, .24); }
+/* Everything over the picture stays see-through, with crisp text */
+.hud, .depth, .dock { pointer-events: none; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+.hud { position: absolute; top: 12px; right: 12px; width: 124px; padding: 8px 12px; border-radius: 16px; }
+.hud:has(.reps-pill:not(.hidden)) { background: rgba(18, 20, 24, .38); }
 .reps-pill { display: flex; flex-direction: column; align-items: center; }
-.reps-num { font: 500 clamp(56px, 10cqw, 104px)/1.1 var(--mono); font-variant-numeric: tabular-nums; }
-.tally { display: flex; gap: 12px; font: 500 16px/1.5 var(--mono); }
+.reps-num { font-size: clamp(56px, 10cqw, 104px); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.reps-label { margin-top: -4px; font-size: 13px; line-height: 1.4; color: rgba(255, 255, 255, .8); }
+.tally { display: flex; gap: 16px; margin-top: 4px; font-size: 18px; font-weight: 700; line-height: 1.4; }
 .tally > span { display: flex; align-items: center; gap: 4px; }
-.tally .icon { stroke-width: 3; }
-.live { margin-top: 8px; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, .2); }
-.live p { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; }
-.live b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tally .icon { width: 16px; height: 16px; stroke-width: 3; }
+.live { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .22); }
+.live p { display: flex; justify-content: space-between; align-items: center; gap: 8px; line-height: 1.7; }
+.live span { font-size: 13px; color: rgba(255, 255, 255, .8); }
+.live b { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.live .fps span, .live .fps b { font-size: 11px; font-weight: 400; color: rgba(255, 255, 255, .65); }
 .hud .good { color: var(--good); }
 .hud .bad { color: var(--bad); }
 .hud .warn { color: var(--warn); }
@@ -107,20 +110,20 @@ h1, h2, h3, p { margin: 0; }
 .depth.reached .depth-line { background: var(--good); }
 .depth.reached .depth-line span { color: var(--good); }
 
-/* Bottom: the last rep as plain text, the live verdict as one tinted bar */
-.dock { position: absolute; right: 12px; left: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 4px; }
+/* Bottom: what happened to the last rep, then the live verdict as one tinted bar */
+.dock { position: absolute; right: 12px; left: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .badge {
   display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
-  padding: 8px 12px; border-radius: 12px;
-  font-size: clamp(20px, 3.6cqw, 34px); font-weight: 600; line-height: 1.35;
-  background: rgba(18, 20, 24, .24);
+  padding: 8px 16px; border-radius: 16px;
+  font-size: clamp(20px, 3.6cqw, 34px); font-weight: 700; line-height: 1.5;
+  background: rgba(18, 20, 24, .38);
   transition: background-color 150ms var(--ease);
 }
 .badge .icon { width: 1.1em; height: 1.1em; stroke-width: 3; display: none; }
-.badge.good { background: rgba(0, 230, 118, .26); }
-.badge.bad  { background: rgba(255, 107, 107, .32); }
+.badge.good { background: rgba(0, 150, 80, .42); }
+.badge.bad  { background: rgba(215, 55, 55, .46); }
 .badge.good .i-good, .badge.bad .i-bad { display: block; }
-.last-rep { text-align: center; font-size: 15px; font-weight: 600; }
+.last-rep { align-self: center; padding: 2px 12px; border-radius: 10px; text-align: center; font-size: 15px; font-weight: 600; line-height: 1.7; background: rgba(18, 20, 24, .42); }
 
 .hint-bar { margin-top: 12px; color: var(--muted); font-size: 13px; }
 

@@ -14,6 +14,8 @@ export const RULES = {
   minRepMs: 500,
   minRepFrames: 6,
   maxRepMs: 15000,
+  standMs: 600,       // upright (above kneeStart) this long also ends a rep: some phones never read kneeUp
+  nearTry: 142,       // bent this far but not to kneeAttempt: tell the user why it was not counted
   lostMs: 700,        // tracking gap that cancels a rep
   minVis: 0.5,        // every hip / knee / ankle must be at least this visible
   frontShoulder: 0.38, // shoulder width / torso; narrower means standing sideways
@@ -53,8 +55,13 @@ export class RepJudge {
 
   /** No usable pose this frame. */
   miss(now) {
-    if (this.lastT != null && now - this.lastT > this.r.lostMs) this.reset();
+    if (this.lastT == null || now - this.lastT <= this.r.lostMs) return null;
+    const lost = this.active && this.deepest() < this.r.kneeAttempt;
+    this.reset();
+    return lost ? "lost" : null;
   }
+
+  deepest() { return Math.min(...this.frames.map((f) => f.knee)); }
 
   /** @returns {{angles, frontal, active, verdict, prob, hint, rep}} */
   update(lms, aspect, now) {
@@ -70,24 +77,29 @@ export class RepJudge {
     this.knee = this.knee == null ? a.knee : this.knee + (a.knee - this.knee) * (1 - Math.exp(-dt / 50));
     this.lastT = now;
 
-    let rep = null, hint = null;
+    let rep = null, hint = null, missed = null;
     if (!this.active && this.knee < r.kneeStart) {
-      this.active = true; this.t0 = now; this.frames = [];
+      this.active = true; this.t0 = now; this.frames = []; this.upSince = null;
     }
     if (this.active) {
       this.frames.push({ frame, a, knee: this.knee });
-      if (this.knee > r.kneeUp) {
+      this.upSince = this.knee > r.kneeStart ? this.upSince ?? now : null;
+      const stood = this.upSince != null && now - this.upSince >= r.standMs;
+      if (this.knee > r.kneeUp || stood) {
+        const low = this.deepest();
         rep = this.finish(now);
+        if (!rep && low >= r.kneeAttempt && low < r.nearTry) missed = "shallow";
         this.active = false; this.frames = [];
         this.verdict = null; this.pending = null; this.prob = null;
       } else if (now - this.t0 > r.maxRepMs) {
+        if (this.deepest() < r.kneeAttempt) missed = "no_stand";
         this.active = false; this.frames = []; this.verdict = null; this.pending = null;
       } else {
         hint = this.live(now);
       }
     }
     return { angles: a, frontal: this.isFrontal([a]), active: this.active,
-      verdict: this.verdict, prob: this.prob, hint, rep };
+      verdict: this.verdict, prob: this.prob, hint, rep, missed };
   }
 
   isFrontal(list) {
