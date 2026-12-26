@@ -1,10 +1,11 @@
 import { FilesetResolver, PoseLandmarker } from "./vendor/vision_bundle.mjs";
 import { SqModel } from "./model.js";
-import { RepJudge, RULES } from "./judge.js?v=3";
+import { RepJudge, RULES } from "./judge.js?v=5";
+import { bigFile, SIZES } from "./assets.js?v=5";
 
 /* ================= Config ================= */
 const CFG = {
-  modelPath: "./models/pose_landmarker_full.task",
+  modelPath: "models/pose_landmarker_full.task",
   wasmPath: "./vendor/wasm/",
 
   minVis: 0.35, // drawing only; judging rules live in judge.js
@@ -60,6 +61,7 @@ const state = {
   lastRepResult: null,
   lastRepHideT: 0,
   badReps: 0,
+  ready: false,
 
   // perf
   fps: 0, lastT: 0, fpsAcc: 0, fpsN: 0,
@@ -72,9 +74,21 @@ async function loadAssets() {
   setStatus("تحميل ملفات MediaPipe…", "load");
   const fileset = await FilesetResolver.forVisionTasks(CFG.wasmPath);
 
-  setStatus("تحميل موديل Pose…", "load");
+  const wasmPath = "vendor/wasm/" + fileset.wasmBinaryPath.split("/").pop();
+  const got = [0, 0], total = SIZES[wasmPath] + SIZES[CFG.modelPath];
+  const progress = (i) => (bytes) => {
+    got[i] = bytes;
+    const text = `تحميل الموديل ${Math.floor(((got[0] + got[1]) / total) * 100)}%`;
+    setStatus(text, "load");
+    el.startBtn.textContent = text;
+  };
+  const [wasm, model] = await Promise.all([bigFile(wasmPath, progress(0)), bigFile(CFG.modelPath, progress(1))]);
+  fileset.wasmBinaryPath = URL.createObjectURL(new Blob([wasm], { type: "application/wasm" }));
+
+  setStatus("تشغيل موديل Pose…", "load");
+  el.startBtn.textContent = "بيشغّل الموديل…";
   const create = (delegate) => PoseLandmarker.createFromOptions(fileset, {
-    baseOptions: { modelAssetPath: CFG.modelPath, delegate },
+    baseOptions: { modelAssetBuffer: model.slice(), delegate },
     runningMode: "VIDEO",
     outputSegmentationMasks: false,
     numPoses: 1,
@@ -203,6 +217,7 @@ function loop() {
   updateAngleUI(r.angles, r.frontal, r.active);
   if (r.rep) showRep(r.rep, now);
   else if (r.missed) showMissed(r.missed, now);
+  state.ready = r.ready;
 
   updateStatusUI(now);
   requestAnimationFrame(loop);
@@ -223,6 +238,8 @@ const REP_ERRORS = {
 
 const MISSED = {
   shallow: "ما اتعدتش، انزل أكتر",
+  no_drop: "ما اتعدتش، دي مش عدّة سكوات",
+  feet: "ما اتعدتش، ثبّت رجلك في مكانها",
   no_stand: "ما اتعدتش، اقف على آخرك",
   lost: "ما اتعدتش، رجلك خرجت من الصورة",
 };
@@ -341,6 +358,7 @@ function updateAngleUI(a, frontal, active) {
 }
 
 const HINTS = {
+  wait: "اقف معتدل عشان نبدأ",
   none: "مش شايفك، قف قدام الكاميرا",
   legs: "ارجع لورا لحد ما رجلك كلها تبان",
   face: "لف وواجه الكاميرا",
@@ -351,11 +369,12 @@ const HINTS = {
 function updateStatusUI(now) {
   const v = state.verdict, hint = HINTS[state.hint];
   el.badge.className = "badge " + (v ?? "idle");
-  el.badgeText.textContent = hint ?? (v === "good" ? "أداء صح" : "جاهز، ابدأ السكوات");
+  const idle = state.ready ? "جاهز، ابدأ السكوات" : HINTS.wait;
+  el.badgeText.textContent = hint ?? (v === "good" ? "أداء صح" : idle);
   el.stage.className = "stage " + (v ?? "");
   el.verdictLabel.className = "verdict-label " + (v ?? "");
   el.verdictLabel.textContent = v === "good" ? "صح" : v === "bad" ? "غلط" : "—";
-  el.verdictSub.textContent = hint ?? (v === "good" ? "كمل كده" : "في انتظار بداية التمرين");
+  el.verdictSub.textContent = hint ?? (v === "good" ? "كمل كده" : state.ready ? "في انتظار بداية التمرين" : HINTS.wait);
 
   const p = state.prob == null ? null : Math.round(state.prob * 100);
   el.confNum.textContent = p == null ? "—" : p + "%";
@@ -369,8 +388,11 @@ function updateStatusUI(now) {
 }
 
 /* ================= boot ================= */
-el.startBtn.addEventListener("click", startCamera);
+// before the model is ready the button only shows after a failed download: it retries
+el.startBtn.addEventListener("click", () => (state.judge ? startCamera() : location.reload()));
 loadAssets().catch((e) => {
   console.error(e);
-  setStatus("فشل التحميل: " + e.message, "error");
+  setStatus("التحميل ما كملش، اتأكد من النت وحاول تاني (" + e.message + ")", "error");
+  el.startBtn.disabled = false;
+  el.startBtn.textContent = "حاول تاني";
 });
