@@ -26,10 +26,11 @@ const $ = (id) => document.getElementById(id);
 const el = {
   statusPill: $("statusPill"), statusText: $("statusText"),
   startScreen: $("startScreen"), startBtn: $("startBtn"),
-  badge: $("formBadge"), badgeIcon: $("badgeIcon"), badgeText: $("badgeText"),
+  badge: $("formBadge"), badgeText: $("badgeText"),
   repsPill: $("repsPill"), repCount: $("repCount"),
   lastRep: $("lastRep"), lastRepText: $("lastRepText"),
   stage: $("stage"), view: $("view"),
+  depth: $("depth"), depthFill: $("depthFill"),
   verdictLabel: $("verdictLabel"), verdictSub: $("verdictSub"),
   confNum: $("confNum"), confFill: $("confFill"),
   kneeAngleVal: $("kneeAngleVal"), hipAngleVal: $("hipAngleVal"),
@@ -91,7 +92,7 @@ async function loadAssets() {
   state.judge = new RepJudge(sqModel);
 
   el.startBtn.disabled = false;
-  el.startBtn.textContent = "افتح الكاميرا وابدأ";
+  el.startBtn.textContent = "افتح الكاميرا";
   setStatus("جاهز", "online");
 }
 
@@ -117,6 +118,7 @@ async function startCamera() {
     el.startScreen.classList.add("hidden");
     el.badge.classList.remove("hidden");
     el.repsPill.classList.remove("hidden");
+    el.depth.classList.remove("hidden");
     state.running = true;
     setStatus("الكاميرا تعمل", "online");
     requestAnimationFrame(loop);
@@ -180,6 +182,7 @@ function loop() {
   if (state.judge.visibilityProblem(lms2d)) {
     state.judge.miss(now);
     state.verdict = null; state.prob = null; state.hint = "legs";
+    updateDepth(null);
     updateStatusUI(now);
     requestAnimationFrame(loop);
     return;
@@ -203,6 +206,7 @@ function onNoPose(now) {
   state.judge.miss(now);
   state.verdict = null; state.prob = null; state.hint = "none";
   el.bodyState.textContent = "مش شايفينك";
+  updateDepth(null);
   updateStatusUI(now);
 }
 
@@ -213,10 +217,10 @@ const REP_ERRORS = {
 
 function showRep(rep, now) {
   el.repCount.textContent = state.judge.reps;
-  el.bufCount.textContent = `${state.judge.good} / ${state.judge.reps}`;
+  el.bufCount.textContent = `${state.judge.good} من ${state.judge.reps}`;
   const text = {
-    good: "صح ✓",
-    bad: "غلط ✗ — " + rep.errors.map((e) => REP_ERRORS[e]).join(" + "),
+    good: "صح",
+    bad: "غلط، " + rep.errors.map((e) => REP_ERRORS[e]).join(" + "),
     unsure: "العمق كويس، بس لف وواجه الكاميرا عشان أحكم على الركبة",
   }[rep.result];
   state.lastRepResult = rep.result;
@@ -242,7 +246,7 @@ function drawSkeleton(lms, activeSide) {
   for (const [a, b] of SKELETON) {
     const pa = P(a), pb = P(b);
     if (pa.vis < CFG.minVis || pb.vis < CFG.minVis) continue;
-    ctx.strokeStyle = "rgba(255,255,255,.78)";
+    ctx.strokeStyle = "rgba(0,230,118,.9)";
     ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
   }
   for (let i = 0; i < 33; i++) {
@@ -251,8 +255,8 @@ function drawSkeleton(lms, activeSide) {
     const isKnee = i === LM.LK || i === LM.RK;
     const isHip = i === LM.LHIP || i === LM.RHIP;
     ctx.fillStyle = isKnee
-      ? (activeSide === (i === LM.LK ? "L" : "R") ? "#22c55e" : "#ffffff")
-      : isHip ? "#a855f7" : "#ffffff";
+      ? (activeSide === (i === LM.LK ? "L" : "R") ? (state.angles?.knee <= RULES.kneeDepth ? "#00e676" : "#ffb020") : "#ffffff")
+      : "#ffffff";
     ctx.beginPath(); ctx.arc(p.x, p.y, isKnee || isHip ? 7 : 4.5, 0, Math.PI * 2); ctx.fill();
   }
 }
@@ -267,14 +271,21 @@ function setStatus(text, kind) {
 function updateQualityEl(q) {
   if (q >= 0.8) el.poseQuality.textContent = "ممتاز";
   else if (q >= 0.6) el.poseQuality.textContent = "مقبول";
-  else if (q > 0.05) el.poseQuality.textContent = "ضعيف — ظهر قدام الكاميرا بالكامل";
+  else if (q > 0.05) el.poseQuality.textContent = "ضعيف، ظهّر جسمك كله";
   else el.poseQuality.textContent = "—";
   el.bodyState.textContent = q > CFG.minVis ? "موجود في الكادر" : "مش شايفينك";
 }
 
 function pct(v, lo, hi) { return Math.round(Math.min(100, Math.max(0, (v - lo) / (hi - lo) * 100))); }
 
+function updateDepth(knee) {
+  const known = knee != null && isFinite(knee);
+  el.depthFill.style.height = (known ? pct(180 - knee, 0, 120) : 0) + "%";
+  el.depth.classList.toggle("reached", known && knee <= RULES.kneeDepth);
+}
+
 function updateAngleUI(a, frontal, active) {
+  updateDepth(a.knee);
   const fmt = (x) => (x == null || !isFinite(x)) ? "—" : Math.round(x) + "°";
   el.kneeAngleVal.textContent = fmt(a.knee);
   el.hipAngleVal.textContent = fmt(a.hip);
@@ -291,8 +302,8 @@ function updateAngleUI(a, frontal, active) {
   el.valgusMeter.classList.toggle("bad-fill", badValgus);
 
   const depthOk = a.knee <= RULES.kneeDepth;
-  el.kneeAngleVal.style.color = depthOk ? "#4ade80" : "#f1f5f9";
-  el.valgusVal.style.color = badValgus ? "#f87171" : "#4ade80";
+  el.kneeAngleVal.style.color = depthOk ? "#00e676" : "";
+  el.valgusVal.style.color = badValgus ? "#ff6b6b" : "";
 }
 
 const HINTS = {
@@ -306,7 +317,6 @@ const HINTS = {
 function updateStatusUI(now) {
   const v = state.verdict, hint = HINTS[state.hint];
   el.badge.className = "badge " + (v ?? "idle");
-  el.badgeIcon.textContent = v === "good" ? "✓" : v === "bad" ? "✗" : "•";
   el.badgeText.textContent = hint ?? (v === "good" ? "أداء صح" : "جاهز، ابدأ السكوات");
   el.stage.className = "stage " + (v ?? "");
   el.verdictLabel.className = "verdict-label " + (v ?? "");
@@ -316,9 +326,7 @@ function updateStatusUI(now) {
   const p = state.prob == null ? null : Math.round(state.prob * 100);
   el.confNum.textContent = p == null ? "—" : p + "%";
   el.confFill.style.width = (p ?? 0) + "%";
-  el.confFill.style.background = p >= 50
-    ? "linear-gradient(90deg,#16a34a,#4ade80)"
-    : "linear-gradient(90deg,#b91c1c,#f87171)";
+  el.confFill.style.background = p >= 50 ? "#00e676" : "#ff6b6b";
 
   if (state.lastRepResult && now > state.lastRepHideT) {
     el.lastRep.classList.add("hidden");
