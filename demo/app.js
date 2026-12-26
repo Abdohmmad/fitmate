@@ -31,6 +31,8 @@ const el = {
   lastRep: $("lastRep"), lastRepText: $("lastRepText"),
   stage: $("stage"), view: $("view"),
   depth: $("depth"), depthFill: $("depthFill"),
+  live: $("live"), liveKnee: $("liveKnee"), liveKnees: $("liveKnees"),
+  goodCount: $("goodCount"), badCount: $("badCount"),
   verdictLabel: $("verdictLabel"), verdictSub: $("verdictSub"),
   confNum: $("confNum"), confFill: $("confFill"),
   kneeAngleVal: $("kneeAngleVal"), hipAngleVal: $("hipAngleVal"),
@@ -57,6 +59,7 @@ const state = {
   lastVideoTime: -1,
   lastRepResult: null,
   lastRepHideT: 0,
+  badReps: 0,
 
   // perf
   fps: 0, lastT: 0, fpsAcc: 0, fpsN: 0,
@@ -119,6 +122,8 @@ async function startCamera() {
     el.badge.classList.remove("hidden");
     el.repsPill.classList.remove("hidden");
     el.depth.classList.remove("hidden");
+    el.live.classList.remove("hidden");
+    el.stage.scrollIntoView({ block: "start" }); // whole picture on screen before the user steps back
     state.running = true;
     setStatus("الكاميرا تعمل", "online");
     requestAnimationFrame(loop);
@@ -182,7 +187,7 @@ function loop() {
   if (state.judge.visibilityProblem(lms2d)) {
     state.judge.miss(now);
     state.verdict = null; state.prob = null; state.hint = "legs";
-    updateDepth(null);
+    updateDepth(null); updateLive(null);
     updateStatusUI(now);
     requestAnimationFrame(loop);
     return;
@@ -206,22 +211,25 @@ function onNoPose(now) {
   state.judge.miss(now);
   state.verdict = null; state.prob = null; state.hint = "none";
   el.bodyState.textContent = "مش شايفينك";
-  updateDepth(null);
+  updateDepth(null); updateLive(null);
   updateStatusUI(now);
 }
 
 const REP_ERRORS = {
-  valgus: "الركبة بتدخل لجوه، افتح ركبك",
-  shallow: "النزول ناقص، انزل أكتر",
+  valgus: "الركبة لجوه",
+  shallow: "النزول ناقص",
 };
 
 function showRep(rep, now) {
   el.repCount.textContent = state.judge.reps;
+  if (rep.result === "bad") state.badReps++;
+  el.goodCount.textContent = state.judge.good;
+  el.badCount.textContent = state.badReps;
   el.bufCount.textContent = `${state.judge.good} من ${state.judge.reps}`;
   const text = {
     good: "صح",
-    bad: "غلط، " + rep.errors.map((e) => REP_ERRORS[e]).join(" + "),
-    unsure: "العمق كويس، بس لف وواجه الكاميرا عشان أحكم على الركبة",
+    bad: rep.errors.map((e) => REP_ERRORS[e]).join(" و"),
+    unsure: "لف للكاميرا عشان أحكم على الركبة",
   }[rep.result];
   state.lastRepResult = rep.result;
   state.lastRepHideT = now + 3500;
@@ -284,8 +292,20 @@ function updateDepth(knee) {
   el.depth.classList.toggle("reached", known && knee <= RULES.kneeDepth);
 }
 
+function updateLive(a, frontal, active) {
+  const deg = (x) => (x == null || !isFinite(x)) ? "—" : Math.round(x) + "°";
+  el.liveKnee.textContent = deg(a?.knee);
+  el.liveKnee.className = a && a.knee <= RULES.kneeDepth ? "good" : "";
+  const knees = !a ? ["—", ""]
+    : !frontal ? ["لف", "warn"]
+    : active && a.ratio < RULES.valgus ? ["لجوه", "bad"]
+    : ["سليمة", "good"];
+  [el.liveKnees.textContent, el.liveKnees.className] = knees;
+}
+
 function updateAngleUI(a, frontal, active) {
   updateDepth(a.knee);
+  updateLive(a, frontal, active);
   const fmt = (x) => (x == null || !isFinite(x)) ? "—" : Math.round(x) + "°";
   el.kneeAngleVal.textContent = fmt(a.knee);
   el.hipAngleVal.textContent = fmt(a.hip);

@@ -57,8 +57,8 @@ h1, h2, h3, p { margin: 0; }
   background: var(--card); border-radius: 16px; border: 4px solid var(--line);
   transition: border-color 150ms var(--ease);
 }
-.stage.good { border-color: var(--good); }
-.stage.bad  { border-color: var(--bad); }
+.stage.good { border-color: rgba(0, 230, 118, .7); }
+.stage.bad  { border-color: rgba(255, 107, 107, .7); }
 
 /* contain: never stretch the camera picture, whatever its shape */
 #view { width: 100%; height: 100%; display: block; object-fit: contain; }
@@ -81,52 +81,46 @@ h1, h2, h3, p { margin: 0; }
 .btn:active:not(:disabled) { transform: scale(.98); }
 .btn:disabled { background: var(--raised); color: var(--secondary); cursor: wait; }
 
-/* Reps: large enough to read from 2-3 metres */
-.reps-pill {
-  position: absolute; top: 12px; right: 12px;
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  min-width: 96px; padding: 8px 16px; border-radius: 8px; background: rgba(18, 20, 24, .82);
-}
-.reps-num { font: 500 clamp(56px, 12cqw, 112px)/1 var(--mono); font-variant-numeric: tabular-nums; }
-.reps-label { font-size: 13px; color: var(--secondary); }
+/* Everything over the picture stays see-through: one faint panel, one gauge, one bar */
+.hud, .depth, .dock { pointer-events: none; text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 8px rgba(0, 0, 0, .6); }
+.hud { position: absolute; top: 12px; right: 12px; width: 112px; padding: 8px 12px; border-radius: 12px; }
+.hud:has(.reps-pill:not(.hidden)) { background: rgba(18, 20, 24, .24); }
+.reps-pill { display: flex; flex-direction: column; align-items: center; }
+.reps-num { font: 500 clamp(56px, 10cqw, 104px)/1.1 var(--mono); font-variant-numeric: tabular-nums; }
+.tally { display: flex; gap: 12px; font: 500 16px/1.5 var(--mono); }
+.tally > span { display: flex; align-items: center; gap: 4px; }
+.tally .icon { stroke-width: 3; }
+.live { margin-top: 8px; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, .2); }
+.live p { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; }
+.live b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hud .good { color: var(--good); }
+.hud .bad { color: var(--bad); }
+.hud .warn { color: var(--warn); }
 
 /* Depth gauge */
-.depth {
-  position: absolute; top: 16px; left: 16px; height: 56%;
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-}
-.depth-track { position: relative; flex: 1; width: 16px; border-radius: 8px; background: rgba(18, 20, 24, .82); }
-.depth-fill { position: absolute; inset: 0 0 auto; height: 0; border-radius: 8px; background: var(--text); }
-.depth-line { position: absolute; top: 62.5%; left: -4px; width: 24px; height: 4px; margin-top: -2px; background: var(--warn); }
-.depth-line span {
-  position: absolute; left: 32px; top: -10px; padding: 0 4px; border-radius: 4px;
-  font: 500 13px/24px var(--mono); color: var(--warn); background: rgba(18, 20, 24, .82); direction: ltr;
-}
-.depth-label { font-size: 13px; padding: 0 8px; border-radius: 4px; background: rgba(18, 20, 24, .82); }
-.depth.reached .depth-fill, .depth.reached .depth-line { background: var(--good); }
+.depth { position: absolute; top: 16px; left: 16px; height: 48%; }
+.depth-track { position: relative; height: 100%; width: 8px; border-radius: 4px; background: rgba(255, 255, 255, .18); }
+.depth-fill { position: absolute; inset: 0 0 auto; height: 0; border-radius: 4px; background: rgba(255, 255, 255, .55); }
+.depth-line { position: absolute; top: 62.5%; left: -4px; width: 16px; height: 2px; margin-top: -1px; background: var(--warn); }
+.depth-line span { position: absolute; left: 20px; top: -10px; font: 500 13px/20px var(--mono); color: var(--warn); direction: ltr; }
+.depth.reached .depth-fill { background: rgba(0, 230, 118, .6); }
+.depth.reached .depth-line { background: var(--good); }
 .depth.reached .depth-line span { color: var(--good); }
 
-/* Live verdict and last rep, stacked at the bottom */
-.dock { position: absolute; right: 12px; left: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+/* Bottom: the last rep as plain text, the live verdict as one tinted bar */
+.dock { position: absolute; right: 12px; left: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 4px; }
 .badge {
-  display: flex; align-items: center; justify-content: center; gap: 12px; text-align: center;
-  padding: 12px 16px; border-radius: 8px;
-  font-size: clamp(20px, 4.2cqw, 40px); font-weight: 600; line-height: 1.35;
-  background: rgba(18, 20, 24, .88); color: var(--text);
-  transition: background-color 150ms var(--ease), color 150ms var(--ease);
+  display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
+  padding: 8px 12px; border-radius: 12px;
+  font-size: clamp(20px, 3.6cqw, 34px); font-weight: 600; line-height: 1.35;
+  background: rgba(18, 20, 24, .24);
+  transition: background-color 150ms var(--ease);
 }
-.badge .icon { width: 1.2em; height: 1.2em; stroke-width: 2.5; display: none; }
-.badge.good { background: var(--good); color: var(--on-accent); }
-.badge.bad  { background: var(--bad); color: var(--bg); }
+.badge .icon { width: 1.1em; height: 1.1em; stroke-width: 3; display: none; }
+.badge.good { background: rgba(0, 230, 118, .26); }
+.badge.bad  { background: rgba(255, 107, 107, .32); }
 .badge.good .i-good, .badge.bad .i-bad { display: block; }
-
-.last-rep {
-  padding: 8px 16px; border-radius: 8px; text-align: center;
-  font-size: clamp(15px, 2.4cqw, 20px); font-weight: 500;
-  background: rgba(18, 20, 24, .88); border: 2px solid transparent;
-}
-.last-rep.good { border-color: var(--good); }
-.last-rep.bad  { border-color: var(--bad); }
+.last-rep { text-align: center; font-size: 15px; font-weight: 600; }
 
 .hint-bar { margin-top: 12px; color: var(--muted); font-size: 13px; }
 
@@ -182,7 +176,14 @@ h1, h2, h3, p { margin: 0; }
   .layout { padding: 12px; gap: 16px; }
   /* tall stage so the start button fits; app.js switches to the camera's own shape */
   .stage { aspect-ratio: 3 / 4; max-height: 80vh; }
-  .badge { padding: 8px 12px; }
   .overlay.start-screen { padding: 16px; }
   .start-inner h2 { font-size: 22px; }
+}
+
+/* phone held sideways: use the whole height, numbers wrap into two columns */
+@media (max-height: 520px) {
+  .stage { max-height: calc(100vh - 16px); }
+  .reps-num { font-size: 40px; }
+  .badge { padding: 4px 12px; font-size: 20px; }
+  .last-rep { font-size: 13px; }
 }

@@ -35,10 +35,19 @@
           </div>
         </div>
 
-        <!-- Rep counter -->
-        <div class="reps-pill hidden" id="repsPill">
-          <span class="reps-num" id="repCount">0</span>
-          <span class="reps-label">العدّات</span>
+        <!-- Rep counter and the two things the judge checks, on the side of the picture -->
+        <div class="hud">
+          <div class="reps-pill hidden" id="repsPill">
+            <span class="reps-num" id="repCount" aria-label="العدّات">0</span>
+            <span class="tally">
+              <span class="good"><svg class="icon" viewBox="0 0 24 24" aria-label="صح"><path d="M20 6 9 17l-5-5"/></svg><b id="goodCount">0</b></span>
+              <span class="bad"><svg class="icon" viewBox="0 0 24 24" aria-label="غلط"><path d="M18 6 6 18M6 6l12 12"/></svg><b id="badCount">0</b></span>
+            </span>
+          </div>
+          <div class="live hidden" id="live">
+            <p><span>الركبة</span><b id="liveKnee" dir="ltr">—</b></p>
+            <p><span>الركب</span><b id="liveKnees">—</b></p>
+          </div>
         </div>
 
         <!-- Squat depth: fills as the knee bends, line = 105° -->
@@ -47,7 +56,6 @@
             <div class="depth-fill" id="depthFill"></div>
             <span class="depth-line"><span>105°</span></span>
           </div>
-          <span class="depth-label">العمق</span>
         </div>
 
         <div class="dock">
