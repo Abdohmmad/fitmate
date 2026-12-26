@@ -1,11 +1,10 @@
 import { FilesetResolver, PoseLandmarker } from "./vendor/vision_bundle.mjs";
 import { SqModel } from "./model.js";
-import { RepJudge, RULES } from "./judge.js?v=5";
-import { bigFile, SIZES } from "./assets.js?v=5";
+import { RepJudge, RULES } from "./judge.js";
 
 /* ================= Config ================= */
 const CFG = {
-  modelPath: "models/pose_landmarker_full.task",
+  modelPath: "./models/pose_landmarker_full.task",
   wasmPath: "./vendor/wasm/",
 
   minVis: 0.35, // drawing only; judging rules live in judge.js
@@ -27,13 +26,10 @@ const $ = (id) => document.getElementById(id);
 const el = {
   statusPill: $("statusPill"), statusText: $("statusText"),
   startScreen: $("startScreen"), startBtn: $("startBtn"),
-  badge: $("formBadge"), badgeText: $("badgeText"),
+  badge: $("formBadge"), badgeIcon: $("badgeIcon"), badgeText: $("badgeText"),
   repsPill: $("repsPill"), repCount: $("repCount"),
   lastRep: $("lastRep"), lastRepText: $("lastRepText"),
   stage: $("stage"), view: $("view"),
-  depth: $("depth"), depthFill: $("depthFill"),
-  live: $("live"), liveKnee: $("liveKnee"), liveKnees: $("liveKnees"), liveFps: $("liveFps"),
-  goodCount: $("goodCount"), badCount: $("badCount"),
   verdictLabel: $("verdictLabel"), verdictSub: $("verdictSub"),
   confNum: $("confNum"), confFill: $("confFill"),
   kneeAngleVal: $("kneeAngleVal"), hipAngleVal: $("hipAngleVal"),
@@ -60,8 +56,6 @@ const state = {
   lastVideoTime: -1,
   lastRepResult: null,
   lastRepHideT: 0,
-  badReps: 0,
-  ready: false,
 
   // perf
   fps: 0, lastT: 0, fpsAcc: 0, fpsN: 0,
@@ -74,21 +68,9 @@ async function loadAssets() {
   setStatus("تحميل ملفات MediaPipe…", "load");
   const fileset = await FilesetResolver.forVisionTasks(CFG.wasmPath);
 
-  const wasmPath = "vendor/wasm/" + fileset.wasmBinaryPath.split("/").pop();
-  const got = [0, 0], total = SIZES[wasmPath] + SIZES[CFG.modelPath];
-  const progress = (i) => (bytes) => {
-    got[i] = bytes;
-    const text = `تحميل الموديل ${Math.floor(((got[0] + got[1]) / total) * 100)}%`;
-    setStatus(text, "load");
-    el.startBtn.textContent = text;
-  };
-  const [wasm, model] = await Promise.all([bigFile(wasmPath, progress(0)), bigFile(CFG.modelPath, progress(1))]);
-  fileset.wasmBinaryPath = URL.createObjectURL(new Blob([wasm], { type: "application/wasm" }));
-
-  setStatus("تشغيل موديل Pose…", "load");
-  el.startBtn.textContent = "بيشغّل الموديل…";
+  setStatus("تحميل موديل Pose…", "load");
   const create = (delegate) => PoseLandmarker.createFromOptions(fileset, {
-    baseOptions: { modelAssetBuffer: model.slice(), delegate },
+    baseOptions: { modelAssetPath: CFG.modelPath, delegate },
     runningMode: "VIDEO",
     outputSegmentationMasks: false,
     numPoses: 1,
@@ -109,7 +91,7 @@ async function loadAssets() {
   state.judge = new RepJudge(sqModel);
 
   el.startBtn.disabled = false;
-  el.startBtn.textContent = "افتح الكاميرا";
+  el.startBtn.textContent = "افتح الكاميرا وابدأ";
   setStatus("جاهز", "online");
 }
 
@@ -135,9 +117,6 @@ async function startCamera() {
     el.startScreen.classList.add("hidden");
     el.badge.classList.remove("hidden");
     el.repsPill.classList.remove("hidden");
-    el.depth.classList.remove("hidden");
-    el.live.classList.remove("hidden");
-    el.stage.scrollIntoView({ block: "start" }); // whole picture on screen before the user steps back
     state.running = true;
     setStatus("الكاميرا تعمل", "online");
     requestAnimationFrame(loop);
@@ -169,7 +148,7 @@ function loop() {
     if (state.fpsN >= 15) {
       state.fps = 1000 / (state.fpsAcc / state.fpsN);
       state.fpsAcc = 0; state.fpsN = 0;
-      el.fpsVal.textContent = el.liveFps.textContent = state.fps.toFixed(0);
+      el.fpsVal.textContent = state.fps.toFixed(0);
     }
   }
   state.lastT = now;
@@ -199,9 +178,8 @@ function loop() {
   drawSkeleton(lms2d, state.angles?.bentSide ?? "L");
 
   if (state.judge.visibilityProblem(lms2d)) {
-    if (state.judge.miss(now)) showMissed("lost", now);
+    state.judge.miss(now);
     state.verdict = null; state.prob = null; state.hint = "legs";
-    updateDepth(null); updateLive(null);
     updateStatusUI(now);
     requestAnimationFrame(loop);
     return;
@@ -216,51 +194,30 @@ function loop() {
   state.hint = r.hint ?? (!r.active && !r.frontal ? "face" : null);
   updateAngleUI(r.angles, r.frontal, r.active);
   if (r.rep) showRep(r.rep, now);
-  else if (r.missed) showMissed(r.missed, now);
-  state.ready = r.ready;
 
   updateStatusUI(now);
   requestAnimationFrame(loop);
 }
 
 function onNoPose(now) {
-  if (state.judge.miss(now)) showMissed("lost", now);
+  state.judge.miss(now);
   state.verdict = null; state.prob = null; state.hint = "none";
   el.bodyState.textContent = "مش شايفينك";
-  updateDepth(null); updateLive(null);
   updateStatusUI(now);
 }
 
 const REP_ERRORS = {
-  valgus: "الركبة لجوه",
-  shallow: "النزول ناقص",
+  valgus: "الركبة بتدخل لجوه، افتح ركبك",
+  shallow: "النزول ناقص، انزل أكتر",
 };
-
-const MISSED = {
-  shallow: "ما اتعدتش، انزل أكتر",
-  no_drop: "ما اتعدتش، دي مش عدّة سكوات",
-  feet: "ما اتعدتش، ثبّت رجلك في مكانها",
-  no_stand: "ما اتعدتش، اقف على آخرك",
-  lost: "ما اتعدتش، رجلك خرجت من الصورة",
-};
-
-function showMissed(why, now) {
-  state.lastRepResult = "missed";
-  state.lastRepHideT = now + 3500;
-  el.lastRep.classList.remove("hidden", "good", "bad");
-  el.lastRepText.textContent = MISSED[why];
-}
 
 function showRep(rep, now) {
   el.repCount.textContent = state.judge.reps;
-  if (rep.result === "bad") state.badReps++;
-  el.goodCount.textContent = state.judge.good;
-  el.badCount.textContent = state.badReps;
-  el.bufCount.textContent = `${state.judge.good} من ${state.judge.reps}`;
+  el.bufCount.textContent = `${state.judge.good} / ${state.judge.reps}`;
   const text = {
-    good: "صح",
-    bad: rep.errors.map((e) => REP_ERRORS[e]).join(" و"),
-    unsure: "لف للكاميرا عشان أحكم على الركبة",
+    good: "صح ✓",
+    bad: "غلط ✗ — " + rep.errors.map((e) => REP_ERRORS[e]).join(" + "),
+    unsure: "العمق كويس، بس لف وواجه الكاميرا عشان أحكم على الركبة",
   }[rep.result];
   state.lastRepResult = rep.result;
   state.lastRepHideT = now + 3500;
@@ -285,7 +242,7 @@ function drawSkeleton(lms, activeSide) {
   for (const [a, b] of SKELETON) {
     const pa = P(a), pb = P(b);
     if (pa.vis < CFG.minVis || pb.vis < CFG.minVis) continue;
-    ctx.strokeStyle = "rgba(0,230,118,.9)";
+    ctx.strokeStyle = "rgba(255,255,255,.78)";
     ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
   }
   for (let i = 0; i < 33; i++) {
@@ -294,8 +251,8 @@ function drawSkeleton(lms, activeSide) {
     const isKnee = i === LM.LK || i === LM.RK;
     const isHip = i === LM.LHIP || i === LM.RHIP;
     ctx.fillStyle = isKnee
-      ? (activeSide === (i === LM.LK ? "L" : "R") ? (state.angles?.knee <= RULES.kneeDepth ? "#00e676" : "#ffb020") : "#ffffff")
-      : "#ffffff";
+      ? (activeSide === (i === LM.LK ? "L" : "R") ? "#22c55e" : "#ffffff")
+      : isHip ? "#a855f7" : "#ffffff";
     ctx.beginPath(); ctx.arc(p.x, p.y, isKnee || isHip ? 7 : 4.5, 0, Math.PI * 2); ctx.fill();
   }
 }
@@ -310,33 +267,14 @@ function setStatus(text, kind) {
 function updateQualityEl(q) {
   if (q >= 0.8) el.poseQuality.textContent = "ممتاز";
   else if (q >= 0.6) el.poseQuality.textContent = "مقبول";
-  else if (q > 0.05) el.poseQuality.textContent = "ضعيف، ظهّر جسمك كله";
+  else if (q > 0.05) el.poseQuality.textContent = "ضعيف — ظهر قدام الكاميرا بالكامل";
   else el.poseQuality.textContent = "—";
   el.bodyState.textContent = q > CFG.minVis ? "موجود في الكادر" : "مش شايفينك";
 }
 
 function pct(v, lo, hi) { return Math.round(Math.min(100, Math.max(0, (v - lo) / (hi - lo) * 100))); }
 
-function updateDepth(knee) {
-  const known = knee != null && isFinite(knee);
-  el.depthFill.style.height = (known ? pct(180 - knee, 0, 120) : 0) + "%";
-  el.depth.classList.toggle("reached", known && knee <= RULES.kneeDepth);
-}
-
-function updateLive(a, frontal, active) {
-  const deg = (x) => (x == null || !isFinite(x)) ? "—" : Math.round(x) + "°";
-  el.liveKnee.textContent = deg(a?.knee);
-  el.liveKnee.className = a && a.knee <= RULES.kneeDepth ? "good" : "";
-  const knees = !a ? ["—", ""]
-    : !frontal ? ["لف", "warn"]
-    : active && a.ratio < RULES.valgus ? ["لجوه", "bad"]
-    : ["سليمة", "good"];
-  [el.liveKnees.textContent, el.liveKnees.className] = knees;
-}
-
 function updateAngleUI(a, frontal, active) {
-  updateDepth(a.knee);
-  updateLive(a, frontal, active);
   const fmt = (x) => (x == null || !isFinite(x)) ? "—" : Math.round(x) + "°";
   el.kneeAngleVal.textContent = fmt(a.knee);
   el.hipAngleVal.textContent = fmt(a.hip);
@@ -353,12 +291,11 @@ function updateAngleUI(a, frontal, active) {
   el.valgusMeter.classList.toggle("bad-fill", badValgus);
 
   const depthOk = a.knee <= RULES.kneeDepth;
-  el.kneeAngleVal.style.color = depthOk ? "#00e676" : "";
-  el.valgusVal.style.color = badValgus ? "#ff6b6b" : "";
+  el.kneeAngleVal.style.color = depthOk ? "#4ade80" : "#f1f5f9";
+  el.valgusVal.style.color = badValgus ? "#f87171" : "#4ade80";
 }
 
 const HINTS = {
-  wait: "اقف معتدل عشان نبدأ",
   none: "مش شايفك، قف قدام الكاميرا",
   legs: "ارجع لورا لحد ما رجلك كلها تبان",
   face: "لف وواجه الكاميرا",
@@ -369,17 +306,19 @@ const HINTS = {
 function updateStatusUI(now) {
   const v = state.verdict, hint = HINTS[state.hint];
   el.badge.className = "badge " + (v ?? "idle");
-  const idle = state.ready ? "جاهز، ابدأ السكوات" : HINTS.wait;
-  el.badgeText.textContent = hint ?? (v === "good" ? "أداء صح" : idle);
+  el.badgeIcon.textContent = v === "good" ? "✓" : v === "bad" ? "✗" : "•";
+  el.badgeText.textContent = hint ?? (v === "good" ? "أداء صح" : "جاهز، ابدأ السكوات");
   el.stage.className = "stage " + (v ?? "");
   el.verdictLabel.className = "verdict-label " + (v ?? "");
   el.verdictLabel.textContent = v === "good" ? "صح" : v === "bad" ? "غلط" : "—";
-  el.verdictSub.textContent = hint ?? (v === "good" ? "كمل كده" : state.ready ? "في انتظار بداية التمرين" : HINTS.wait);
+  el.verdictSub.textContent = hint ?? (v === "good" ? "كمل كده" : "في انتظار بداية التمرين");
 
   const p = state.prob == null ? null : Math.round(state.prob * 100);
   el.confNum.textContent = p == null ? "—" : p + "%";
   el.confFill.style.width = (p ?? 0) + "%";
-  el.confFill.style.background = p >= 50 ? "#00e676" : "#ff6b6b";
+  el.confFill.style.background = p >= 50
+    ? "linear-gradient(90deg,#16a34a,#4ade80)"
+    : "linear-gradient(90deg,#b91c1c,#f87171)";
 
   if (state.lastRepResult && now > state.lastRepHideT) {
     el.lastRep.classList.add("hidden");
@@ -388,11 +327,8 @@ function updateStatusUI(now) {
 }
 
 /* ================= boot ================= */
-// before the model is ready the button only shows after a failed download: it retries
-el.startBtn.addEventListener("click", () => (state.judge ? startCamera() : location.reload()));
+el.startBtn.addEventListener("click", startCamera);
 loadAssets().catch((e) => {
   console.error(e);
-  setStatus("التحميل ما كملش، اتأكد من النت وحاول تاني (" + e.message + ")", "error");
-  el.startBtn.disabled = false;
-  el.startBtn.textContent = "حاول تاني";
+  setStatus("فشل التحميل: " + e.message, "error");
 });
