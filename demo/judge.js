@@ -5,11 +5,15 @@
 import { LM, normalizePoseFrame, analyzeFrame } from "./model.js";
 
 export const RULES = {
-  kneeStart: 145,     // bending below this starts a rep
-  kneeUp: 153,        // back above this ends it
-  kneeAttempt: 132,   // shallower than this is just fidgeting, not an attempt
-  kneeDepth: 105,     // must go below this for enough depth (aspect-corrected angle)
-  hipDepth: 137,      // dataset depth rule
+  // Angles are measured without z (see angleDeg2), so these are calibrated for the
+  // 2D reading: standing is about 176-180, a deep squat about 65.
+  kneeStart: 172,     // bending below this starts a rep
+  kneeUp: 177,        // back above this ends it
+  // Depth is judged by how far the hips travel DOWN, in torso lengths, not by an
+  // angle. Measured over the dataset this separates cleanly with no overlap:
+  // full reps 0.72-1.26, shallow 0.24-0.43, noise/tiny dips 0.05-0.14.
+  minTravel: 0.14,    // less than this is not an attempt at a squat at all
+  depthTravel: 0.50,  // below this the rep counts but is told to go deeper
   valgus: 0.85,       // dataset rule: knee width / ankle width
   minRepMs: 500,
   minRepFrames: 6,
@@ -100,6 +104,9 @@ export class RepJudge {
     const fs = this.frames, A = fs.map((f) => f.a);
     const minKnee = Math.min(...fs.map((f) => f.knee));
     const minHip = Math.min(...A.map((a) => a.hip));
+    // how far the hips dropped from the top of this rep, in torso lengths
+    const hh = A.map((a) => a.hipHeight);
+    const travel = Math.max(...hh) - Math.min(...hh);
     const frontal = this.isFrontal(A);
     const deep = fs.filter((f) => f.knee <= minKnee + 12);
     const ratio = median(deep.map((f) => f.a.ratio));
@@ -107,27 +114,27 @@ export class RepJudge {
     if (frontal && this.model?.ready && fs.length >= this.r.minRepFrames) {
       prob = this.model.predictWindow(fs.map((f) => f.frame));
     }
-    const valgus = frontal && minKnee < this.r.kneeAttempt
+    const valgus = frontal && travel >= this.r.minTravel
       && (ratio < this.r.valgus || (prob != null && prob < this.r.threshold));
-    return { minKnee, minHip, ratio, frontal, prob, valgus };
+    return { minKnee, minHip, ratio, frontal, prob, valgus, travel };
   }
 
   live(now) {
     const s = this.assess();
     this.prob = s.prob;
-    if (s.minKnee >= this.r.kneeAttempt) return null; // too early to say anything
+    if (s.travel < this.r.minTravel) return null; // not a squat (yet): say nothing
     const v = !s.frontal ? null : s.valgus ? "bad" : "good";
     if (v !== this.pending) { this.pending = v; this.pendingT = now; }
     if (this.pending !== this.verdict && now - this.pendingT >= this.r.holdMs) this.verdict = this.pending;
     if (this.verdict === "bad") return "valgus";
-    return s.minKnee >= this.r.kneeDepth ? "deeper" : null;
+    return s.travel < this.r.depthTravel ? "deeper" : null;
   }
 
   finish(now) {
     if (now - this.t0 < this.r.minRepMs || this.frames.length < this.r.minRepFrames) return null;
     const s = this.assess();
-    if (s.minKnee >= this.r.kneeAttempt) return null;
-    const shallow = s.minKnee >= this.r.kneeDepth || s.minHip > this.r.hipDepth;
+    if (s.travel < this.r.minTravel) return null; // arm waving, swaying, noise
+    const shallow = s.travel < this.r.depthTravel;
     const errors = [];
     if (s.valgus) errors.push("valgus");
     if (shallow) errors.push("shallow");

@@ -23,6 +23,24 @@ export const FEATURE_DIM = SERIES_NAMES.length * (N_SAMPLES + N_STATS) + EXTRA_N
 
 const DEG = 180 / Math.PI;
 
+/**
+ * Angle at b in degrees using only x and y.
+ *
+ * MediaPipe's z from a single camera is an estimate, and it drifts whenever the
+ * upper body moves. Feeding it into a joint angle makes the knee swing by tens of
+ * degrees while the leg is completely still, which counted arm waving as reps.
+ * The counting path uses this; the trained model keeps angleDeg3, because its
+ * features were learned with z and must not change.
+ */
+export function angleDeg2(a, b, c) {
+  const v1x = a.x - b.x, v1y = a.y - b.y;
+  const v2x = c.x - b.x, v2y = c.y - b.y;
+  const dot = v1x * v2x + v1y * v2y;
+  const n1 = Math.hypot(v1x, v1y), n2 = Math.hypot(v2x, v2y);
+  const cos = Math.min(1, Math.max(-1, dot / Math.max(n1 * n2, 1e-8)));
+  return Math.acos(cos) * DEG;
+}
+
 /** Angle at b in degrees for 3D points a, b, c. */
 export function angleDeg3(a, b, c) {
   const v1x = a.x - b.x, v1y = a.y - b.y, v1z = a.z - b.z;
@@ -194,10 +212,17 @@ export function featureVector(frames) {
   return feats;
 }
 
-/** Lightweight live angles from a single normalized frame. */
+/**
+ * Lightweight live angles from a single normalized frame, used for rep counting.
+ * The knee and hip angles ignore z (see angleDeg2): with z they drift tens of
+ * degrees on a motionless leg. Everything else is unchanged.
+ */
 export function analyzeFrame(frame) {
   const s = perFrameSeries([frame]);
-  const kneeL = s.kneeL[0], kneeR = s.kneeR[0], hipL = s.hipL[0], hipR = s.hipR[0];
+  const kneeL = angleDeg2(get(frame, LM.LHIP), get(frame, LM.LK), get(frame, LM.LA));
+  const kneeR = angleDeg2(get(frame, LM.RHIP), get(frame, LM.RK), get(frame, LM.RA));
+  const hipL = angleDeg2(get(frame, LM.LSH), get(frame, LM.LHIP), get(frame, LM.LK));
+  const hipR = angleDeg2(get(frame, LM.RSH), get(frame, LM.RHIP), get(frame, LM.RK));
   return {
     kneeL, kneeR, hipL, hipR,
     knee: (kneeL + kneeR) / 2,
