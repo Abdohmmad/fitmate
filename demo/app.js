@@ -1,10 +1,11 @@
 import { FilesetResolver, PoseLandmarker } from "./vendor/vision_bundle.mjs";
+import { bigFile, SIZES } from "./assets.js";
 import { SqModel } from "./model.js";
 import { RepJudge, RULES } from "./judge.js";
 
 /* ================= Config ================= */
 const CFG = {
-  modelPath: "./models/pose_landmarker_full.task",
+  modelPath: "models/pose_landmarker_full.task",
   wasmPath: "./vendor/wasm/",
 
   minVis: 0.35, // drawing only; judging rules live in judge.js
@@ -68,9 +69,26 @@ async function loadAssets() {
   setStatus("تحميل ملفات MediaPipe…", "load");
   const fileset = await FilesetResolver.forVisionTasks(CFG.wasmPath);
 
-  setStatus("تحميل موديل Pose…", "load");
+  // Fetch the two big files ourselves. MediaPipe would download the model with no
+  // timeout and no retry, which is why the page could hang on "تحميل موديل Pose".
+  const wasmFile = "vendor/wasm/" + fileset.wasmBinaryPath.split("/").pop();
+  const got = [0, 0], total = (SIZES[wasmFile] ?? 0) + SIZES[CFG.modelPath];
+  const progress = (i) => (bytes) => {
+    got[i] = bytes;
+    const pct = Math.floor(((got[0] + got[1]) / total) * 100);
+    setStatus(`تحميل الموديل ${pct}%`, "load");
+    el.startBtn.textContent = `تحميل الموديل ${pct}%`;
+  };
+  const [wasm, model] = await Promise.all([
+    SIZES[wasmFile] ? bigFile(wasmFile, progress(0)) : null,
+    bigFile(CFG.modelPath, progress(1)),
+  ]);
+  if (wasm) fileset.wasmBinaryPath = URL.createObjectURL(new Blob([wasm], { type: "application/wasm" }));
+
+  setStatus("تشغيل موديل Pose…", "load");
+  el.startBtn.textContent = "بيشغّل الموديل…";
   const create = (delegate) => PoseLandmarker.createFromOptions(fileset, {
-    baseOptions: { modelAssetPath: CFG.modelPath, delegate },
+    baseOptions: { modelAssetBuffer: model.slice(), delegate },
     runningMode: "VIDEO",
     outputSegmentationMasks: false,
     numPoses: 1,
@@ -327,8 +345,11 @@ function updateStatusUI(now) {
 }
 
 /* ================= boot ================= */
-el.startBtn.addEventListener("click", startCamera);
+// before the model is ready the button is a retry: a stall must never dead-end
+el.startBtn.addEventListener("click", () => (state.judge ? startCamera() : location.reload()));
 loadAssets().catch((e) => {
   console.error(e);
-  setStatus("فشل التحميل: " + e.message, "error");
+  setStatus("التحميل ما كملش، اتأكد من النت وحاول تاني", "error");
+  el.startBtn.disabled = false;
+  el.startBtn.textContent = "حاول تاني";
 });
