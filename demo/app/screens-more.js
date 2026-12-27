@@ -4,6 +4,7 @@ import { ic, esc, num, btn, iconBtn, top, row, stats, chips, field, photo, toast
 import { go, redraw } from "./app.js";
 import { swipe, confetti } from "./fx.js";
 import { fillBodies } from "./body.js";
+import { hasVoice, hush, onVoices, saySample, spoken, wanted } from "./voice.js";
 
 /* ---------- start and sign in ---------- */
 export const splash = { cls: "splash", html: () => `<span class="logo">F</span><div class="word">Fit<span class="lime">Mate</span></div><p>Intelligent Personal Fitness & Nutrition Coach</p>`,
@@ -130,7 +131,10 @@ export const profile = { tab: "profile", html: () => `<header class="head"><butt
 export const settings = { html: () => top("Settings") + `<div class="menu">${[["bell", "Notification", "#notifications"], ["sun", "Preferences", "#preferences"], ["card", "Change Plan", "#plans/pro"], ["gear", "Devices and apps", "#devices"], ["lock", "Privacy Setting", "#info/privacy"], ["file", "Terms and Conditions", "#info/terms"], ["info", "Report Problem", "#info/report"], ["mail", "Support", "#info/help"], ["chat", "About Us", "#info/about"], ["out", "Logout", "logout"]].map(([i, t, h]) => `<button ${h[0] === "#" ? `data-go="${h}"` : `data-act="${h}"`}>${ic(i, 23)}${t}</button>`).join("")}</div>` };
 const toggle = (k, t) => `<label class="toggle">${t}<input type="checkbox" data-pref="${k}" ${S.prefs[k] ? "checked" : ""}></label>`;
 const prefs = (el) => el.addEventListener("change", (e) => { const k = e.target.dataset.pref; if (k) { S.prefs[k] = e.target.checked; save(); } });
-export const preferences = { html: () => top("Preferences") + `<h2>Language</h2>${chips(["العربية", "English"], "English", "lang")}<h2>Weight unit</h2>${chips(["kg"], "kg", "none")}${toggle("workout", "Workout reminders")}${toggle("water", "Water reminders")}${toggle("offline", "Offline mode and auto sync")}<span class="push"></span>${btn("Log out", "logout", "alt")}`, mount: prefs };
+/** The language of the spoken camera coach. The note says so when the device has no Arabic voice. */
+const voiceNote = () => { const n = document.getElementById("voice-note"); if (n) n.textContent = wanted() === spoken() ? "The camera tells you out loud what was wrong and how to fix it" : "This device has no Arabic voice, so it will speak English"; };
+const voicePick = () => (hasVoice() ? `<h2>Camera coach voice</h2>${chips(["English", "العربية"], wanted() === "ar" ? "العربية" : "English", "voice-lang")}<small id="voice-note" role="status"></small>` : "");
+export const preferences = { html: () => top("Preferences") + `<h2>Language</h2>${chips(["العربية", "English"], "English", "lang")}${voicePick()}<h2>Weight unit</h2>${chips(["kg"], "kg", "none")}${toggle("workout", "Workout reminders")}${toggle("water", "Water reminders")}${toggle("offline", "Offline mode and auto sync")}<span class="push"></span>${btn("Log out", "logout", "alt")}`, mount: (el) => { prefs(el); voiceNote(); const off = onVoices(voiceNote); return () => { off(); hush(); }; } };
 export const devices = { html: () => top("Devices and apps") + toggle("health", "Apple Health") + toggle("fit", "Google Fit") + toggle("spotify", "Spotify") + toggle("voice", "Voice assistant shortcuts") + toggle("watch", "Smart watch") + `<small>Design preview. These switches are not connected to other apps yet.</small>`, mount: prefs };
 const INFO = {
   privacy: ["Privacy Setting", [["Your data stays yours", "In this demo your workouts and meals are saved only on this device."], ["Camera and photos", "The form check runs on your device. The video is never recorded or uploaded."], ["Health apps", "No health app is connected in this demo."], ["Delete account", "Log out from Settings to delete everything saved on this device."]]],
@@ -168,6 +172,11 @@ export const actions = {
   "label": (_, f) => { const n = +f.elements.n.value; addMeal({ slot: "Snack", name: "Greek yogurt", kcal: 130 * n, p: 15 * n, c: 6 * n, f: 4 * n }); },
   "basket": (v) => { const i = S.basket.indexOf(v); if (i < 0) S.basket.push(v); else S.basket.splice(i, 1); save(); redraw(); },
   "share-list": async () => { const text = "FitMate shopping list: chicken breast, eggs, oats, Greek yogurt, rice, bananas"; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast("List copied"); } } catch (e) { if (e.name !== "AbortError") toast("Could not share the list"); } },
+  "voice-lang": (v, b) => {
+    S.prefs.voiceLang = v === "English" ? "en" : "ar"; S.prefs.speak = true; save();
+    for (const c of b.parentElement.children) { c.classList.toggle("on", c === b); c.setAttribute("aria-pressed", c === b); }
+    voiceNote(); saySample();
+  },
   "lang": (v) => { if (v !== "English") toast("Arabic is not ready in this version"); }, "none": () => {},
   "subscribe": (v) => { S.plan = v; save(); go("#paid", true); },
   "logout": () => { signOut(); go("#login"); },

@@ -91,14 +91,14 @@ function frameToPicture(seq) {
 function play(seq, { fps = 30, noise = 0.004, map = null, follow = false } = {}) {
   const j = new RepJudge(null);
   const step = 1000 / fps;
-  const out = { reps: 0, results: [], missed: [] };
+  const out = { reps: 0, results: [], missed: [], tips: 0 };
   if (follow) map = (f) => toImage(f, noise, 0.5, 0.40, 0.22);
   const pic = map ? null : frameToPicture(seq);
   seq.forEach((f, i) => {
     const lms = map ? map(f, i) : toImage(pic.anchored[i], noise, pic.cx, pic.cy, pic.scale);
     if (j.visibilityProblem(lms)) { j.miss(i * step); return; }
     const r = j.update(lms, ASPECT, i * step);
-    if (r.rep) out.results.push(r.rep.result);
+    if (r.rep) { out.results.push(r.rep.result); out.tips += r.rep.tips.length; }
     if (r.missed) out.missed.push(r.missed);
   });
   out.reps = j.reps;
@@ -258,6 +258,23 @@ for (const [fps, ms] of [[30, 1800], [12, 1800], [30, 1000], [30, 3500], [15, 10
   }
   console.log(`info  verdicts, correct recordings:   ${JSON.stringify(tally[0])}`);
   console.log(`info  verdicts, incorrect recordings: ${JSON.stringify(tally[1])}\n`);
+}
+
+// ---------- 1b. the "lift your chest" tip: rare on correct squats, given when the torso is folded ----------
+{
+  const one = counted.filter((x) => x.truth === 1 && x.label === 0);
+  const seqOf = (r, frames) => [...hold(r.stand, 1000, 30), ...pace(frames, 1800 / Math.max(r.moving, 0.15), 30), ...hold(r.stand, 700, 30)];
+  const plain = one.filter((r) => play(seqOf(r, r.frames)).tips > 0).length;
+  // the same squats with the shoulders brought down close to the hips as the legs fold
+  const folded = one.filter((r) => play(seqOf(r, r.frames.map((f) => {
+    const g = clone(f), t = Math.min(1, Math.max(0, (r.standFold - foldOf(f)) / (r.standFold - 0.2)));
+    const hip = (f[23][1] + f[24][1]) / 2, tall = (r.stand[23][1] + r.stand[24][1] - r.stand[11][1] - r.stand[12][1]) / 2;
+    for (const p of [11, 12]) g[p][1] = lerp(f[p][1], hip - 0.15 * tall, t);
+    return g;
+  }))).tips > 0).length;
+  const ok = plain / one.length <= 0.05 && folded / one.length >= 0.95;
+  if (!ok) failures++;
+  console.log(`${ok ? "PASS" : "FAIL"}  "lift your chest" tip: ${plain}/${one.length} correct squats, ${folded}/${one.length} with the torso folded\n`);
 }
 
 // ---------- 2. movements that must NOT count, on real people ----------

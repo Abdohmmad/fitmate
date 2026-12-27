@@ -33,7 +33,7 @@ const MISSED = {
   no_stand: "Not counted: stand up fully after each rep",
   lost: "Not counted: your legs left the picture",
 };
-const ERRORS = { valgus: "knees caved in", shallow: "go lower" };
+const ERRORS = { valgus: "push your knees out", shallow: "go lower" };
 
 /* ---------- loading (once, shared by every session) ---------- */
 let loading = null;
@@ -69,7 +69,7 @@ async function load() {
 
 /* ---------- one camera session ---------- */
 export class FormCheck {
-  /** onUpdate({ reps, good, seconds, message, tone }) runs for every camera frame. */
+  /** onUpdate({ reps, good, seconds, message, tone, rep, missed, hint, ready, active }) runs for every camera frame. */
   constructor(canvas, onUpdate) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
@@ -154,14 +154,14 @@ export class FormCheck {
   /** Everything after pose detection: judge one frame and tell the screen. */
   handle(lms, vw, vh, now) {
     const j = this.judge;
-    let hint = null, verdict = null, ready = false;
+    let hint = null, verdict = null, ready = false, active = false, rep = null, missed = null;
     if (!lms || j.visibilityProblem(lms)) {
-      if (j.miss(now)) this.miss("lost", now);
+      if (j.miss(now)) this.miss((missed = "lost"), now);
       hint = lms ? "legs" : "none";
       this.repFrames = [];
     } else {
       const r = j.update(lms, vw / vh, now);
-      ready = r.ready; verdict = r.verdict;
+      ready = r.ready; active = r.active; rep = r.rep; missed = r.missed; verdict = r.verdict;
       hint = r.hint ?? (!r.ready ? "wait" : !r.active && !r.frontal ? "face" : null);
       // keep the skeleton of each rep, so the result screen can play it back
       if (r.active || r.rep) (this.repFrames ??= []).push({ t: now, p: lms.map((p) => [p.x * vw / vh, p.y]) });
@@ -169,11 +169,11 @@ export class FormCheck {
       if (r.rep) {
         this.reps.push({ ...r.rep, frames: this.repFrames, mirror: this.facing === "user" });
         this.repFrames = [];
-        const why = r.rep.errors.map((e) => ERRORS[e]).join(", ");
-        this.say(r.rep.result === "good" ? `Rep ${r.rep.n}: correct`
-          : r.rep.result === "bad" ? `Rep ${r.rep.n}: ${why}`
+        const why = r.rep.errors.map((e) => ERRORS[e]).join(" and ");
+        this.say(r.rep.result === "good" ? (r.rep.tips.length ? `Rep ${r.rep.n}: correct. Lift your chest more` : `Rep ${r.rep.n}: correct`)
+          : r.rep.result === "bad" ? `Rep ${r.rep.n} counted, but not correct: ${why}`
           : `Rep ${r.rep.n}: good depth. Face the camera to check your knees`,
-        r.rep.result === "unsure" ? "" : r.rep.result, now);
+        r.rep.result === "unsure" ? "" : r.rep.result, now, r.rep.result === "bad" ? 4000 : 2600);
       } else if (r.missed) this.miss(r.missed, now);
     }
     this.verdict = verdict;
@@ -184,10 +184,11 @@ export class FormCheck {
       reps: j.reps, good: j.good, seconds: Math.floor((now - this.t0) / 1000),
       message: (!live && flash?.text) || HINTS[hint] || (verdict === "good" ? "Good form. Keep going" : ready ? "Ready. Start your squats" : HINTS.wait),
       tone: (!live && flash?.tone) || (verdict ?? (hint ? "warn" : "")),
+      rep, missed, hint, ready, active,
     });
   }
 
-  say(text, tone, now) { this.flash = { text, tone, until: now + 2600 }; }
+  say(text, tone, now, ms = 2600) { this.flash = { text, tone, until: now + ms }; }
   miss(why, now) { this.missed.push(why); this.say(MISSED[why] ?? "Not counted", "warn", now); }
 
   draw(v, lms) {
@@ -241,6 +242,7 @@ export function summarize(reps, missed) {
     reps, missed, total: reps.length, judged: judged.length, good,
     score: judged.length ? Math.round((good / judged.length) * 100) : null,
     valgus: count("valgus"), shallow: count("shallow"),
+    lean: reps.filter((r) => r.tips.includes("lean")).length,
     kneesSeen: reps.filter((r) => r.frontal).length,
   };
 }

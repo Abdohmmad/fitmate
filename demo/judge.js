@@ -55,6 +55,9 @@ export const RULES = {
   frontShoulder: 0.38, // shoulder width / torso; narrower means standing sideways
   minAnkle: 0.12,     // ankle width / torso; closer than this the ratio is meaningless
   threshold: 0.5,
+  leanShare: 0.35,    // torso height at the bottom / standing. Below this the chest is close to the thighs.
+                      // Only a spoken tip, never a wrong rep: correct recordings lean a lot too
+                      // (a tenth of them are under 0.5), so the data gives no fair pass/fail line
   holdMs: 220,
 };
 
@@ -83,6 +86,7 @@ export function legSignals(p) {
   return {
     foldL: L.fold, foldR: R.fold, legLen,
     ankleL: p[LM.LA].y, ankleR: p[LM.RA].y,             // compared with where each foot stood
+    torso: hipY - shY,                                  // shoulders above the hips
     span: ankleY - hipY,                                // hips above the ankles
     upright: shY < hipY && hipY < p[LM.LA].y && hipY < p[LM.RA].y,
   };
@@ -191,13 +195,13 @@ export class RepJudge {
         const F = this.standFeet;
         this.base = { ankleL: median(F.map((v) => v.ankleL)), ankleR: median(F.map((v) => v.ankleR)), legLen: median(F.map((v) => v.legLen)) };
         this.phase = "down"; this.t0 = now; this.frames = []; this.feetSince = null;
-        this.baseSpan = median(this.standSpans);
+        this.baseSpan = median(this.standSpans); this.baseTorso = median(F.map((v) => v.torso));
         this.verdict = null; this.pending = null; this.prob = null;
       }
     }
 
     if (this.phase === "down") {
-      this.frames.push({ frame, a, fold, span: s.span });
+      this.frames.push({ frame, a, fold, span: s.span, torso: s.torso });
       this.feetSince = feetOk ? null : this.feetSince ?? now;
       if (this.feetSince != null && now - this.feetSince >= r.feetMs) {
         // a foot left the floor or the body is not upright: not a squat
@@ -247,13 +251,14 @@ export class RepJudge {
     const frontal = this.isFrontal(A);
     const deepFold = fs.filter((f) => f.fold <= minFold + 0.05);
     const ratio = median(deepFold.map((f) => f.a.ratio));
+    const torso = this.baseTorso > 0 ? median(deepFold.map((f) => f.torso)) / this.baseTorso : 1;
     let prob = null;
     if (frontal && this.model?.ready && fs.length >= this.r.minRepFrames) {
       prob = this.model.predictWindow(fs.map((f) => f.frame));
     }
     const valgus = frontal && minFold < this.ln.attempt
       && (ratio < this.r.valgus || (prob != null && prob < this.r.threshold));
-    return { minFold, minKnee, minHip, drop, ratio, frontal, prob, valgus };
+    return { minFold, minKnee, minHip, drop, ratio, frontal, prob, valgus, torso };
   }
 
   live(now) {
@@ -281,6 +286,7 @@ export class RepJudge {
     const result = errors.length ? "bad" : s.frontal ? "good" : "unsure";
     this.reps++;
     if (result === "good") this.good++;
-    return { rep: { ...s, errors, result, n: this.reps } };
+    const tips = s.torso < r.leanShare ? ["lean"] : [];   // advice, not part of the verdict
+    return { rep: { ...s, errors, tips, result, n: this.reps } };
   }
 }

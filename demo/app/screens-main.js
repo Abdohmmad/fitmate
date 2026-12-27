@@ -3,6 +3,7 @@ import { S, EX, WORKOUTS, save, week, dayName, currentWorkout, eaten, setsOf, st
 import { ic, esc, num, btn, iconBtn, top, row, stats, chips, field, ring, photo, squatArt, toast } from "./ui.js";
 import { go, back, redraw } from "./app.js";
 import { FormCheck, playRep } from "./form-check.js";
+import { Coach, hush, sayOn, sayStart } from "./voice.js";
 import { CLIPS, playMotion, motionData, depthChart, deeperThan } from "./motion.js";
 import { confetti, pop, buzz, calm } from "./fx.js";
 import { MUSCLES, worked, fillBodies, bodyPicker } from "./body.js";
@@ -333,20 +334,14 @@ export const formCheck = {
     <button class="stop" hidden><i></i>Stop and analyse</button>`,
   mount(el, w, i) {
     const $ = (q) => el.querySelector(q), cam = $(".cam"), figure = playMotion($(".cam-figure"), "squat", { small: true }), flash = $(".flash"), say = $(".say"), start = $(".cam-start"), goBtn = $("#cam-go");
-    let last = "", check = null, finished = false, count = 0, quiet = 0;
-    /** Reads the rep number or the correction out loud: the phone is 2 to 3 metres away. */
-    const speak = (text, wait = 0) => {
-      const v = window.speechSynthesis, now = performance.now();
-      if (!v || S.prefs.speak === false || now < quiet) return;
-      quiet = now + wait; v.cancel();
-      const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = 1.1; v.speak(u);
-    };
+    let last = "", check = null, finished = false, count = 0;
+    const coach = new Coach();
     const update = (u) => {
+      coach.update(u); // out loud: the phone is 2 to 3 metres away
       if (u.reps > count) {
-        count = u.reps; quiet = 0; buzz(40); pop($("#reps"));
+        count = u.reps; buzz(40); pop($("#reps"));
         if (!calm()) flash.animate([{ opacity: 0.5, background: u.tone === "bad" ? "#ff6b6b" : "#bbf246" }, { opacity: 0, background: u.tone === "bad" ? "#ff6b6b" : "#bbf246" }], { duration: 520, easing: "ease-out" });
-        speak(u.tone === "bad" ? u.message.replace("Rep ", "").replace(":", ",") : String(u.reps), 1200);
-      } else if (u.message + u.tone !== last && (u.tone === "bad" || u.tone === "warn") && u.message !== "Go lower") speak(u.message, 3000); // "Go lower" shows on the way down of every rep, so it is only said when the rep ends too high
+      }
       $("#reps").textContent = u.reps;
       $("#time").textContent = `${String(Math.floor(u.seconds / 60)).padStart(2, "0")}:${String(u.seconds % 60).padStart(2, "0")}`;
       cam.className = "cam " + (u.tone || "");
@@ -358,6 +353,7 @@ export const formCheck = {
     };
     const ERR = { NotAllowedError: "Camera access is blocked. Allow it from the icon next to the page address, then try again.", NotFoundError: "No camera was found on this device.", NotReadableError: "Another app is using the camera. Close it, then try again." };
     const open = async () => {
+      sayStart(); // inside the tap: phones only let a page speak after one
       goBtn.disabled = true; goBtn.textContent = "Loading the model…";
       check = new FormCheck($("canvas"), update);
       formCheck.active = check;
@@ -377,10 +373,10 @@ export const formCheck = {
     goBtn.addEventListener("click", open);
     $(".stop").addEventListener("click", () => {
       finished = true;
-      session = { ...check.stop(), from: w ? { w, i: +i } : null };
+      hush(); session = { ...check.stop(), from: w ? { w, i: +i } : null };
       go("#form-result", true);
     });
-    return () => { if (!finished) check?.stop(); figure.stop(); window.speechSynthesis?.cancel(); formCheck.active = null; };
+    return () => { if (!finished) check?.stop(); figure.stop(); hush(); formCheck.active = null; };
   },
 };
 
@@ -408,7 +404,7 @@ export const formResult = {
       <section class="card" id="depth-card" hidden><h2>Your depth against real squats</h2><div id="depth"></div><small id="depth-text"></small></section>
       ${s.valgus ? row("alert", "Knees caving in", `${n(s.valgus, s.kneesSeen)}. Push your knees out over your toes`, null, { tone: "red" }) : s.kneesSeen ? row("check", "Knees", s.kneesSeen < s.total ? `Good on the ${s.kneesSeen} reps facing the camera` : "Tracked over your toes") : row("info", "Knees", "Face the camera to check them", null, { tone: "muted" })}
       ${s.missed.length ? row("info", `${s.missed.length} ${s.missed.length === 1 ? "try" : "tries"} not counted`, WHY[s.missed.at(-1)] ?? "Not a full squat", null, { tone: "muted" }) : ""}
-      ${row("info", "Back", "Not scored. This model checks depth and knees", null, { tone: "muted" })}
+      ${s.lean ? row("info", "Leaning far forward", `${n(s.lean, s.total)}. Lift your chest. This does not change your score`, null, { tone: "amber" }) : row("info", "Back", "Not scored. This model checks depth and knees", null, { tone: "muted" })}
       ${none ? "" : `<div class="card tipbox"><span class="lime">${ic("bulb")}</span><div><b>${ok ? "Ready for more: try +2.5 kg" : "Keep the weight light"}</b><br><small>${ok ? "on your next squat session." : "until every rep looks right."}</small></div></div>`}
       ${btn(s.from ? `Save ${s.total} ${s.total === 1 ? "rep" : "reps"} to my workout` : "Save result", "save-check")}${btn(ok ? "Record another set" : "Try again", again, "alt", "camera")}`;
   },
@@ -453,7 +449,7 @@ export const actions = {
     const t = document.getElementById("motion-text"), wrong = v !== "Correct"; t.textContent = CLIPS[b.dataset.clip].modes[v].text; t.className = "motion-text " + (wrong ? "bad" : ""); pop(t, "pop-in");
     b.closest(".motion").querySelector(".tag").classList.toggle("bad", wrong);
   },
-  "speak": (_, b) => { S.prefs.speak = S.prefs.speak === false; save(); b.setAttribute("aria-pressed", S.prefs.speak); b.innerHTML = ic(S.prefs.speak ? "sound" : "mute", 20); if (!S.prefs.speak) window.speechSynthesis?.cancel(); },
+  "speak": (_, b) => { S.prefs.speak = S.prefs.speak === false; save(); b.setAttribute("aria-pressed", S.prefs.speak); b.innerHTML = ic(S.prefs.speak ? "sound" : "mute", 20); if (S.prefs.speak) sayOn(); else hush(); },
   "tips-tab": (v) => go("#tips//" + encodeURIComponent(v), true),
   "start-workout": (v) => { startLog(v); go(`#log/${v}/0`); },
   "split-day": (v) => { flip(getDraft().days, v); redraw(); },
