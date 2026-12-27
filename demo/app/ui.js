@@ -16,7 +16,7 @@ const P = {
   file: "M6 3h8l5 5v13H6zM14 3v5h5", info: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v5M12 8h.01", mail: "M3 5h18v14H3zM3 5l9 8 9-8", out: "M10 4H4v16h6M9 12h12M17 8l4 4-4 4",
   sun: "M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19", eye: "M2 12c5-8 15-8 20 0-5 8-15 8-20 0zM12 9a3 3 0 100 6 3 3 0 000-6z",
   bolt: "M13 2L4 14h7l-1 8 9-12h-7z", shield: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z", gear: "M12 9a3 3 0 100 6 3 3 0 000-6zM12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3",
-  down: "M5 9l7 7 7-7", trash: "M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14",
+  down: "M5 9l7 7 7-7", pause: "M8 5v14M16 5v14", sound: "M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 010 7M19 6a9 9 0 010 12", mute: "M4 9v6h4l5 4V5L8 9zM17 9.5l5 5M22 9.5l-5 5", trash: "M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14",
 };
 export const ic = (name, size = 20) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[name]}"/></svg>`;

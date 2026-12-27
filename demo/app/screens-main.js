@@ -1,8 +1,15 @@
 /** Home, coach, workouts and the camera check. */
-import { S, EX, WORKOUTS, save, week, dayName, currentWorkout, eaten, setsOf, startLog, startedAt, totals } from "./store.js";
+import { S, EX, WORKOUTS, save, week, dayName, currentWorkout, eaten, setsOf, startLog, startedAt, totals, water, drink, WATER_GOAL } from "./store.js";
 import { ic, esc, num, btn, iconBtn, top, row, stats, chips, field, ring, photo, squatArt, toast } from "./ui.js";
 import { go, back, redraw } from "./app.js";
 import { FormCheck, playRep } from "./form-check.js";
+import { CLIPS, playMotion, motionData, depthChart, deeperThan } from "./motion.js";
+import { confetti, pop, buzz, calm } from "./fx.js";
+import { worked, fillBodies } from "./body.js";
+
+/** Starts the small moving figures on a screen. Returns the function that stops them. */
+const thumbs = (el) => { const all = [...el.querySelectorAll("canvas[data-clip]")].map((c) => playMotion(c, c.dataset.clip, { small: true })); return () => all.forEach((m) => m.stop()); };
+const thumb = (id) => (EX[id].motion ? `<canvas class="slot" data-clip="${EX[id].motion}" aria-hidden="true"></canvas>` : photo("ex/" + id, "", "slot"));
 
 const plusBtn = iconBtn("plus", "#create-split", "New split", "pri");
 const setText = (e) => `Target: ${e.reps} ${e === EX.plank ? "seconds" : "reps"}${e.kg ? ` · ${e.kg} kg` : ""}`;
@@ -13,6 +20,9 @@ const checkIn = () => `<section class="card live"><div class="between"><span cla
   <p>"Morning! Ready to push your progressive overload target today?"</p>
   <form class="reply" data-submit="coach-reply"><input name="t" aria-label="Reply to AI Coach" placeholder="Reply to AI Coach…" autocomplete="off" /><button class="btn small">Send</button></form></section>`;
 const exRows = (w, n) => w.list.slice(0, n).map((id) => `<button class="row ex-row" data-go="#exercise/${id}"><span class="grow"><b>${EX[id].name}</b><small class="lime">${setText(EX[id])}</small></span>${EX[id].ai ? `<span class="tag">AI CHECK</span>` : ""}<small>${EX[id].sets} sets</small></button>`).join("");
+
+const waterCard = () => { const ml = water(); return `<section class="card slate water" style="--fill:${Math.min(1, ml / WATER_GOAL)}"><span class="glass-cup"><i></i></span><div class="grow"><h2>Water</h2><small id="water-text">${waterText(ml)}</small></div><button class="btn small" data-act="drink">+250 ml</button></section>`; };
+const waterText = (ml) => (ml >= WATER_GOAL ? `${ml / 1000} L. Goal reached` : `${ml / 1000} of ${WATER_GOAL / 1000} L today`);
 
 export const home = {
   tab: "home", cls: "wide",
@@ -27,15 +37,16 @@ export const home = {
       <div class="phone-only">${checkIn()}</div>
       <section class="card slate phone-only"><div class="between"><h2>Daily Nutrition</h2><button class="link" data-go="#meal-camera">+ Snap Meal</button></div>
         ${stats([[num(left("kcal")), "KCAL LEFT"], [num(left("p")) + "g", "PROTEIN", "text"], [num(left("c")) + "g", "CARBS", "text"]])}</section>
+      ${waterCard()}
       <section class="card slate"><div class="between"><div><h2>${title}</h2><small>${w.name} · ${w.list.length} exercises</small></div><button class="btn small" data-act="start-workout" data-v="${w.id}">Start</button></div>
         ${exRows(w, matchMedia("(min-width:1000px)").matches ? 5 : 2)}
-        <button class="weekly" data-go="#badges">Weekly<br>Challenge ${ic("bolt", 40)}</button></section></div>
+        <button class="weekly" data-go="#badges">Weekly<br>Challenge ${photo("bolt", "", "float")}</button></section></div>
       <aside class="stack web-only"><div class="web-only stack">${checkIn()}${row("camera", "Squat form check", "Your camera counts and corrects every rep", "#form-check")}${row("food", "Food diary", `${num(e.kcal)} of ${num(t.kcal)} kcal`, "#diary")}</div></aside></div>`;
   },
 };
 
 export const notifications = { html: () => top("Notifications") + `<h2 class="muted">Today</h2>`
-  + row("gym", "Time to train", `${currentWorkout().name} at 7:00 PM`, "#split") + row("drop", "Drink water", "You are 1.5 L short of your goal", "drink") + row("trophy", "New record", "Squat 120 kg", "#progress-details", { tone: "amber" })
+  + row("gym", "Time to train", `${currentWorkout().name} at 7:00 PM`, "#split") + row("drop", "Drink water", water() >= WATER_GOAL ? "You reached your goal today" : `You are ${(WATER_GOAL - water()) / 1000} L short of your goal`, "drink") + row("trophy", "New record", "Squat 120 kg", "#progress-details", { tone: "amber" })
   + `<h2 class="muted">Earlier</h2>` + row("chart", "Weekly report ready", "See how you did", "#report") + row("book", "Research for you", "Protein timing, a short summary", "#tips") };
 
 /* ---------- coach (scripted answers: no language model is connected yet) ---------- */
@@ -47,7 +58,12 @@ const ANSWERS = [
   [/water|drink/, "Your goal is 3 L a day. Have a glass now and one before training."],
   [/yes|ready|sure|let'?s go/, "Great. Warm up first, then start with your first exercise.", ["Start workout", "#split"]],
 ];
+let typing = 0; // the coach "types" for a moment before the answer appears
+const bubble = (m, cls = "") => `<div class="msg ${m.from} ${cls}">${esc(m.text)}${m.link ? `<br><button class="link" data-go="${m.link[1]}">${m.link[0]}</button>` : ""}</div>`;
+const DOTS = `<div class="msg typing pop-in" aria-label="The coach is typing"><i></i><i></i><i></i></div>`;
 export function coachSay(text) {
+  clearTimeout(typing);
+  typing = setTimeout(() => { typing = 0; const t = document.querySelector(".msg.typing"); if (t) { t.outerHTML = bubble(S.chat.at(-1), "pop-in"); scrollTo({ top: document.body.scrollHeight, behavior: calm() ? "auto" : "smooth" }); } }, 1000);
   const hit = ANSWERS.find(([re]) => re.test(text.toLowerCase()));
   S.chat.push({ from: "me", text }, { from: "coach", text: hit?.[1] ?? "Got it. I can help with your form, meals, pain or weekly plan. Which one?", link: hit?.[2] });
   S.chat = S.chat.slice(-40); save();
@@ -55,7 +71,7 @@ export function coachSay(text) {
 export const coach = {
   tab: "coach",
   html: () => `<header class="head"><div class="grow"><h1>AI Coach</h1><small>Online</small></div>${iconBtn("sliders", "#preferences", "Preferences", "sq")}</header>
-    <div class="msgs" aria-live="polite">${S.chat.map((m) => `<div class="msg ${m.from}">${esc(m.text)}${m.link ? `<br><button class="link" data-go="${m.link[1]}">${m.link[0]}</button>` : ""}</div>`).join("")}
+    <div class="msgs" aria-live="polite">${S.chat.slice(0, typing ? -1 : undefined).map((m, i) => bubble(m, typing && i === S.chat.length - 2 ? "pop-in" : "")).join("")}${typing ? DOTS : ""}
     ${chips(["Update my plan", "Check my form", "Meal idea"], [], "ask-coach")}</div>
     <form class="ask" data-submit="coach-reply">${iconBtn("camera", "#meal-camera", "Take a meal photo", "sq")}${iconBtn("mic", "#voice", "Voice chat", "sq")}<input name="t" aria-label="Message your coach" placeholder="Message your coach…" autocomplete="off" /><button class="ibtn sq pri" aria-label="Send">${ic("send")}</button></form>`,
   mount: () => { if (S.chat.length > 3) scrollTo(0, document.body.scrollHeight); },
@@ -111,36 +127,92 @@ let libGroup = "All";
 export const setLibGroup = (g) => { libGroup = g; };
 export const library = {
   tab: "workout", cls: "glow",
-  html: (mode) => top("Exercise Library") + `<input type="search" id="q" placeholder="Search exercises" aria-label="Search exercises" />`
+  html: (mode) => top("Exercise Library") + row("chart", "Moves from real recordings", "Squat, bench press and deadlift", "#dataset") + `<input type="search" id="q" placeholder="Search exercises" aria-label="Search exercises" />`
     + chips(["All", "Chest", "Back", "Legs", "Shoulders", "Arms", "Core"], libGroup, "lib-group", "scroll")
     + `<div class="stack" id="lib">${Object.entries(EX).filter(([, e]) => libGroup === "All" || e.group === libGroup).map(([id, e]) => `<div class="row lib" data-name="${lower(e.name + e.muscles.join(""))}">
-      <button class="grow" data-go="#exercise/${id}"><span class="slot">${ic("gym")}</span><span><b>${e.name}</b><small>${e.muscles.slice(0, 2).join(" · ")}</small><small class="lime">${e.level}</small></span></button>
+      <button class="grow" data-go="#exercise/${id}">${thumb(id)}<span><b>${e.name}</b><small>${e.muscles.slice(0, 2).join(" · ")}</small><small class="lime">${e.level}</small></span></button>
       <span class="end">${e.ai ? `<span class="tag">AI CHECK</span>` : e.soon ? `<span class="tag off">AI SOON</span>` : "<i></i>"}<button class="add" data-act="lib-add" data-v="${id}" data-mode="${mode ?? ""}" aria-label="Add ${e.name} to my split">${ic("plus", 16)}</button></span></div>`).join("")}</div><p class="center muted" id="none" hidden>No exercise with this name.</p>`,
   mount(el) {
+    const stop = thumbs(el);
     el.querySelector("#q").addEventListener("input", (e) => {
       let shown = 0;
       for (const r of el.querySelectorAll(".lib")) { r.hidden = !r.dataset.name.includes(lower(e.target.value)); shown += !r.hidden; }
       el.querySelector("#none").hidden = shown > 0;
     });
+    return stop;
   },
 };
 
-let exTab = "Start / Peak";
+let exTab = "Video";
 export const setExTab = (t) => { exTab = t; };
+const CREDIT = `<a href="https://wger.de" target="_blank" rel="noopener">Video: Goulart, wger.de</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>`;
+/** The correct way to do the exercise. A plank does not move, so it is a picture with the line to hold. */
+const clip = (id, e) => (id === "plank"
+  ? `<div class="stage clip"><svg class="hold" viewBox="0 0 800 450" role="img" aria-label="Plank with a straight line from shoulders to heels"><image href="img/ex/plank.webp" width="800" height="534" y="-84"/><path d="M523 241L334 269L127 302" pathLength="1"/><circle cx="523" cy="241" r="8"/><circle cx="334" cy="269" r="8"/><circle cx="127" cy="302" r="8"/></svg><span class="tag">One straight line</span></div>`
+  : `<div class="stage clip"><video id="clip" src="video/${id}.mp4" poster="img/ex/${id}.webp" muted loop playsinline ${calm() ? "" : "autoplay"} preload="auto" aria-label="${e.name}, done correctly"></video><span class="tag">Correct form</span>
+    <div class="play">${iconBtn(calm() ? "play" : "pause", "clip-play", calm() ? "Play" : "Pause")}<button class="chip" data-act="clip-speed" aria-pressed="false">Slow</button></div><i class="clip-bar"></i></div><small class="credit">${CREDIT}</small>`);
+/** YouTube loads only after a tap, so the page stays light and nothing is sent before that. */
+const lesson = (id, [, title, by, time]) => `<div class="stage clip"><button class="lesson" data-act="lesson" data-v="${id}">${photo("ex/" + id)}<i>${ic("play", 30)}</i><span><b>${title}</b><small>${by} · ${time} · plays from YouTube</small></span></button></div>`;
+
 export const exercise = {
   cls: "glow",
   html(id) {
-    const e = EX[id] ?? EX.squat, squat = id === "squat";
-    const art = squat ? (exTab === "Photos" ? photo("home-workout", "Squat with light dumbbells") : squatArt()) : `<div style="height:100%;display:grid;place-items:center" class="lime">${ic("gym", 90)}</div>`;
-    return top(e.short ?? e.name) + `<div class="stage ${squat && exTab === "Animation" ? "move" : ""}">${art}${squat && exTab !== "Photos" ? `<span class="tag">Knee 92°</span>` : ""}</div>
-      ${squat ? `<div class="seg">${["Photos", "Start / Peak", "Animation"].map((t) => `<button class="chip ${t === exTab ? "on" : ""}" data-act="ex-tab" data-v="${t}">${t}</button>`).join("")}</div>` : ""}
-      <div class="chips">${e.muscles.map((m) => `<span class="chip">${m}</span>`).join("")}</div>
-      <section class="card"><h2 style="display:flex;gap:8px"><span class="lime">${ic("bulb")}</span>Golden tips</h2><ol class="tips">${e.tips.map((t) => `<li>${t}</li>`).join("")}</ol></section>
-      <span class="push"></span>${btn("Add to my split", "ex-add", "alt").replace("<button", `<button data-v="${id}"`)}${e.ai ? btn("Check my form with AI", "#form-check", "", "camera") : `<button class="btn" disabled>${e.soon ? "AI form check: squat only for now" : "No AI form check for this exercise"}</button>`}`;
+    if (!EX[id]) id = "squat";
+    const e = EX[id], m = e.motion, tabs = [id === "plank" ? "Picture" : "Video", "Mistakes", ...(m ? ["Start / Peak", "3D"] : [])], tab = tabs.includes(exTab) ? exTab : tabs[0], bad = tab === "Mistakes";
+    const stage = tab === tabs[0] ? clip(id, e) : bad ? lesson(id, e.mistakes)
+      : tab === "Start / Peak" ? `<div class="duo">${[["Start", 0], ["Peak", 1]].map(([t, f]) => `<div class="stage"><canvas data-still="${f}" role="img" aria-label="${t} position"></canvas><span class="tag off">${t}</span></div>`).join("")}</div>`
+      : `<section class="motion"><div class="stage tall"><canvas id="figure" tabindex="0" role="img" aria-label="${e.name}, moving 3D figure. Drag or use the arrow keys to turn it"></canvas><span class="tag" id="angle" hidden></span><small class="hint">Drag to turn</small>
+        <div class="play">${iconBtn(calm() ? "play" : "pause", "motion-play", calm() ? "Play" : "Pause")}<button class="chip" data-act="motion-speed" aria-pressed="false">Slow</button></div></div>
+        <div class="chips fill">${Object.keys(CLIPS[m].modes).map((k, i) => `<button class="chip ${i ? "" : "on"}" data-act="motion-mode" data-v="${k}" data-clip="${m}" aria-pressed="${!i}">${k}</button>`).join("")}</div><p class="motion-text" id="motion-text" role="status">${CLIPS[m].modes.Correct.text}</p></section>`;
+    return top(e.short ?? e.name) + `<div class="seg">${tabs.map((t) => `<button class="chip ${t === tab ? "on" : ""}" data-act="ex-tab" data-v="${t}" aria-pressed="${t === tab}">${t}</button>`).join("")}</div>` + stage
+      + (bad ? `<section class="card"><h2 style="display:flex;gap:8px"><span class="red">${ic("alert")}</span>What to avoid</h2><ol class="tips bad">${e.avoid.map((t) => `<li>${t}</li>`).join("")}</ol></section>${m ? `<button class="row" data-act="ex-tab" data-v="3D"><span class="slot">${ic("flip")}</span><span class="grow"><b>See a mistake in 3D</b><small>Pick it under the moving figure</small></span>${ic("next", 18)}</button>` : ""}`
+        : `<section class="card"><h2 style="display:flex;gap:8px"><span class="lime">${ic("bulb")}</span>Golden tips</h2><ol class="tips">${e.tips.map((t) => `<li>${t}</li>`).join("")}</ol></section>`)
+      + worked(id) + (m && !bad && tab !== tabs[0] ? row("chart", "Recorded from a real lifter", "See the data behind this move", "#dataset") : "")
+      + `<span class="push"></span>${btn("Add to my split", "ex-add", "alt").replace("<button", `<button data-v="${id}"`)}${e.ai ? btn("Check my form with AI", "#form-check", "", "camera") : `<button class="btn" disabled>${e.soon ? "AI form check: squat only for now" : "No AI form check for this exercise"}</button>`}`;
+  },
+  mount(el, id) {
+    const m = (EX[id] ?? EX.squat).motion, main = el.querySelector("#figure"), tag = el.querySelector("#angle"), video = el.querySelector("#clip"), all = [];
+    fillBodies(el);
+    if (video) {
+      video.muted = true; // the attribute alone is ignored when the page is built from text
+      const bar = el.querySelector(".clip-bar"); let f;
+      const tick = () => { bar.style.scale = `${video.duration ? video.currentTime / video.duration : 0} 1`; f = requestAnimationFrame(tick); }; tick();
+      const mark = () => { const b = el.querySelector("[data-act=clip-play]"); b.setAttribute("aria-label", video.paused ? "Play" : "Pause"); b.innerHTML = ic(video.paused ? "play" : "pause"); };
+      video.addEventListener("play", mark); video.addEventListener("pause", mark);
+      video.addEventListener("click", () => (video.paused ? video.play().catch(() => {}) : video.pause()));
+      video.addEventListener("error", () => { el.querySelector(".credit").textContent = "The video did not load. Check your internet"; });
+      if (!calm()) video.play().catch(() => {}); // blocked in battery saving mode: the play button still works
+      all.push({ stop() { cancelAnimationFrame(f); video.pause(); video.removeAttribute("src"); video.load(); } });
+    }
+    if (main) all.push((exercise.motion = playMotion(main, m, { interactive: true, onAngle: (t) => { tag.hidden = false; tag.textContent = t; } })));
+    for (const c of el.querySelectorAll("[data-still]")) all.push(playMotion(c, m, { interactive: true, frame: +c.dataset.still }));
+    el.addEventListener("motionfail", () => { const h = el.querySelector(".hint"); if (h) h.textContent = "The figure did not load. Check your internet"; });
+    return () => { all.forEach((x) => x.stop()); exercise.motion = null; };
+  },
+};
+
+/** Where the figures and the squat model come from. The numbers are read from motion.json. */
+export const dataset = {
+  tab: "workout", cls: "glow",
+  html: () => top("Exercise data") + `<p class="muted">The moving figures and the squat check are built on AttentiveSkel-3D, an open dataset of real lifters.</p>
+    <div class="stack" id="data">${["squat", "bench", "deadlift"].map((id) => `<button class="row lib data" data-go="#exercise/${id}" data-ex="${EX[id].data}"><canvas class="slot" data-clip="${EX[id].motion}" aria-hidden="true"></canvas><span class="grow"><b>${EX[id].short ?? EX[id].name}</b><small class="n">Loading…</small><span class="split"><i></i></span></span></button>`).join("")}</div>
+    <div class="legend"><span><i style="background:var(--lime)"></i>Labelled correct</span><span><i style="background:var(--red)"></i>Labelled wrong</span></div>
+    <section class="card"><h2>How deep correct squats go</h2><div id="depth"></div><small id="depth-text"></small></section>
+    ${row("camera", "Camera check", "Trained on the squat recordings", "#form-check")}
+    <small>The app keeps only the skeleton. No video of the lifters is used here.</small>`,
+  mount(el) {
+    const stop = thumbs(el);
+    motionData().then(({ dataset: d }) => {
+      for (const r of el.querySelectorAll(".data")) { const x = d[r.dataset.ex]; r.querySelector(".n").textContent = `${x.total} recordings · ${x.correct} correct`; r.querySelector(".split").style.setProperty("--ok", x.correct / x.total); }
+      el.querySelector("#depth").innerHTML = depthChart(d.Squat.depths);
+      el.querySelector("#depth-text").textContent = `${d.Squat.depths.length} different correct squats. After a camera check you see your own reps on this chart.`;
+    }).catch(() => { for (const n of el.querySelectorAll(".n")) n.textContent = "Could not load. Check your internet"; });
+    return stop;
   },
 };
 
 /* ---------- logging a workout ---------- */
+let justDone = -1; // the set that was ticked a moment ago, for its animation
 export const log = {
   cls: "glow wide",
   html(w, n) {
@@ -153,12 +225,12 @@ export const log = {
       <div class="row"><span class="slot">${ic("chart")}</span><span class="grow"><small>AI target for today</small><b>${e.kg ? e.kg + " kg × " : ""}${e.reps} ${id === "plank" ? "seconds" : "reps"}</b></span>${e.kg ? `<span class="tag">+2.5 kg</span>` : ""}</div>
       ${e.ai && now >= 0 ? btn("Count this set with the camera", `#form-check/${w}/${i}`, "line", "camera") : ""}
       <div class="set head"><span>SET</span><span>KG</span><span>${id === "plank" ? "SEC" : "REPS"}</span><span>DONE</span></div>
-      ${sets.map((s, k) => `<div class="set ${s.done ? "done" : k === now ? "now" : ""}"><b>${k + 1}</b><input type="number" inputmode="decimal" min="0" value="${s.kg}" data-set="${k}" data-f="kg" aria-label="Set ${k + 1} weight in kg" /><input type="number" inputmode="numeric" min="0" value="${s.reps}" data-set="${k}" data-f="reps" aria-label="Set ${k + 1} reps" /><button class="tick" data-act="toggle-set" data-v="${k}" aria-pressed="${s.done}" aria-label="Set ${k + 1} done">${ic("check", 16)}</button></div>`).join("")}
+      ${sets.map((s, k) => `<div class="set ${s.done ? "done" : k === now ? "now" : ""} ${k === justDone ? "just" : ""}"><b>${k + 1}</b><input type="number" inputmode="decimal" min="0" value="${s.kg}" data-set="${k}" data-f="kg" aria-label="Set ${k + 1} weight in kg" /><input type="number" inputmode="numeric" min="0" value="${s.reps}" data-set="${k}" data-f="reps" aria-label="Set ${k + 1} reps" /><button class="tick" data-act="toggle-set" data-v="${k}" aria-pressed="${s.done}" aria-label="Set ${k + 1} done">${ic("check", 16)}</button></div>${k === now ? `<div class="chips fill bump">${[...(e.kg ? [["kg", -2.5], ["kg", 2.5]] : []), ["reps", -1], ["reps", 1]].map(([f, d]) => `<button class="chip" data-act="bump" data-v="${f}:${d}">${d > 0 ? "+" : "−"}${Math.abs(d)} ${f === "kg" ? "kg" : id === "plank" ? "sec" : Math.abs(d) === 1 ? "rep" : "reps"}</button>`).join("")}</div>` : ""}`).join("")}
       ${btn("Add set", "add-set", "alt", "plus")}${main}${btn("Finish workout", `#summary/${w}`, "ghost")}</div>
       <aside class="card web-only" style="flex-direction:column"><h2>Up next</h2>${W.list.slice(i + 1).map((x) => `<button class="row ex-row" data-go="#log/${w}/${W.list.indexOf(x)}"><b>${EX[x].name}</b></button>`).join("") || "<small>This is the last exercise.</small>"}</aside></div>`;
   },
   mount(el, w, n) {
-    const id = WORKOUTS[w].list[+n || 0];
+    const id = WORKOUTS[w].list[+n || 0]; justDone = -1;
     el.addEventListener("change", (e) => {
       const k = e.target.dataset.set;
       if (k == null) return;
@@ -179,6 +251,7 @@ export const rest = {
       const s = Math.max(0, Math.ceil((end - Date.now()) / 1000));
       text.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
       arc.style.strokeDashoffset = L * (1 - Math.min(1, s / total));
+      if (s <= 5 && s > 0 && text.dataset.s !== String(s)) { text.dataset.s = s; pop(text); buzz(20); }
       if (!s) { navigator.vibrate?.(300); toast("Rest is over. Next set"); go(`#log/${w}/${i}`, true); }
     };
     el.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => { end += b.dataset.t * 1000; total = Math.max(total, (end - Date.now()) / 1000); tick(); }));
@@ -199,6 +272,7 @@ export const summary = {
       ${heavy ? row("trophy", `${EX[heavy.id].name} · ${heavy.s.kg} kg × ${heavy.s.reps}`, "", null, { tone: "fill", over: "HEAVIEST SET" }) + row("chart", `Try ${heavy.s.kg + 2.5} kg for ${heavy.s.reps} reps`, "", null, { over: "Suggestion for next time" }) : ""}
       <h2>How was it?</h2>${chips(["Easy", "Just right", "Hard"], feel, "feel", "fill")}<span class="push"></span>${btn("Done", "#home")}${done ? btn("View progress", "#progress", "alt") : btn("Back to the workout", `#log/${w}/0`, "alt")}`;
   },
+  mount(el, w) { if (totals(w).sets && el.className) { const b = el.querySelector(".party div").getBoundingClientRect(); confetti(b.x + b.width / 2, b.y + b.height / 2); } },
 };
 
 /* ---------- camera form check ---------- */
@@ -208,15 +282,27 @@ export const lastSession = () => session;
 export const formCheck = {
   cls: "cam-on",
   html: () => top("Squat Form Check", { left: iconBtn("close", "back", "Close"), right: iconBtn("flip", "cam-flip", "Switch camera") })
-    + `<div class="cam"><canvas aria-label="Live camera picture"></canvas><i class="corner"></i><i class="corner"></i><i class="corner"></i><i class="corner"></i>
-      <span class="pill live-t" hidden>LIVE <span id="time">00:00</span></span><span class="pill count" hidden><b id="reps">0</b><small>REPS</small></span>
-      <div class="cam-start">${squatArt()}<h2 id="cam-title">Check your squat</h2><p id="cam-text">Put your phone or laptop 2 to 3 metres away and <b>face the camera</b>. Your whole body should be in the picture.</p><button class="btn" id="cam-go">Open the camera</button></div></div>
+    + `<div class="cam"><canvas aria-label="Live camera picture"></canvas><span class="flash"></span><i class="corner"></i><i class="corner"></i><i class="corner"></i><i class="corner"></i>
+      <span class="pill live-t" hidden>LIVE <span id="time">00:00</span></span><span class="pill count" hidden><b id="reps">0</b><small>REPS</small></span><button class="pill mute" data-act="speak" aria-pressed="${S.prefs.speak !== false}" aria-label="Voice feedback" hidden>${ic(S.prefs.speak !== false ? "sound" : "mute", 20)}</button>
+      <div class="cam-start"><canvas class="cam-figure" data-clip="squat" aria-hidden="true"></canvas><h2 id="cam-title">Check your squat</h2><p id="cam-text">Put your phone or laptop 2 to 3 metres away and <b>face the camera</b>. Your whole body should be in the picture.</p><button class="btn" id="cam-go">Open the camera</button></div></div>
     <div class="say" role="status" aria-live="polite" hidden></div><small class="center" style="padding:0 18px">The video stays on this device. Nothing is recorded or uploaded.</small>
     <button class="stop" hidden><i></i>Stop and analyse</button>`,
   mount(el, w, i) {
-    const $ = (q) => el.querySelector(q), cam = $(".cam"), say = $(".say"), start = $(".cam-start"), goBtn = $("#cam-go");
-    let last = "", check = null, finished = false;
+    const $ = (q) => el.querySelector(q), cam = $(".cam"), figure = playMotion($(".cam-figure"), "squat", { small: true }), flash = $(".flash"), say = $(".say"), start = $(".cam-start"), goBtn = $("#cam-go");
+    let last = "", check = null, finished = false, count = 0, quiet = 0;
+    /** Reads the rep number or the correction out loud: the phone is 2 to 3 metres away. */
+    const speak = (text, wait = 0) => {
+      const v = window.speechSynthesis, now = performance.now();
+      if (!v || S.prefs.speak === false || now < quiet) return;
+      quiet = now + wait; v.cancel();
+      const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = 1.1; v.speak(u);
+    };
     const update = (u) => {
+      if (u.reps > count) {
+        count = u.reps; quiet = 0; buzz(40); pop($("#reps"));
+        if (!calm()) flash.animate([{ opacity: 0.5, background: u.tone === "bad" ? "#ff6b6b" : "#bbf246" }, { opacity: 0, background: u.tone === "bad" ? "#ff6b6b" : "#bbf246" }], { duration: 520, easing: "ease-out" });
+        speak(u.tone === "bad" ? u.message.replace("Rep ", "").replace(":", ",") : String(u.reps), 1200);
+      } else if (u.message + u.tone !== last && (u.tone === "bad" || u.tone === "warn") && u.message !== "Go lower") speak(u.message, 3000); // "Go lower" shows on the way down of every rep, so it is only said when the rep ends too high
       $("#reps").textContent = u.reps;
       $("#time").textContent = `${String(Math.floor(u.seconds / 60)).padStart(2, "0")}:${String(u.seconds % 60).padStart(2, "0")}`;
       cam.className = "cam " + (u.tone || "");
@@ -235,7 +321,8 @@ export const formCheck = {
         await check.start((p) => { goBtn.textContent = p < 100 ? `Loading the model ${p}%` : "Starting…"; });
         if (check.stopped) return;
         start.hidden = true;
-        for (const q of [".live-t", ".count", ".say", ".stop"]) $(q).hidden = false;
+        figure.stop();
+        for (const q of [".live-t", ".count", ".mute", ".say", ".stop"]) $(q).hidden = false;
       } catch (e) {
         console.error(e); check.stop();
         $("#cam-title").textContent = "The camera did not start";
@@ -249,7 +336,7 @@ export const formCheck = {
       session = { ...check.stop(), from: w ? { w, i: +i } : null };
       go("#form-result", true);
     });
-    return () => { if (!finished) check?.stop(); formCheck.active = null; };
+    return () => { if (!finished) check?.stop(); figure.stop(); window.speechSynthesis?.cancel(); formCheck.active = null; };
   },
 };
 
@@ -270,27 +357,59 @@ export const formResult = {
     const title = none ? "Not scored" : ok ? "Excellent squat!" : s.score >= 50 ? "Almost there" : "Needs fixing";
     const line = none ? "You stood sideways, so your knees could not be judged." : `${s.good} of ${s.judged} reps were correct.`;
     const n = (k, of) => `${k} of ${of} reps`;
-    return top("Form Result") + `<div class="stage"><canvas role="img" aria-label="Skeleton replay of rep ${shown + 1}"></canvas><span class="tag ${rep.result === "bad" ? "bad" : rep.result === "good" ? "" : "off"}">Rep ${shown + 1} of ${s.total}</span></div>
+    return top("Form Result") + `<div class="duo"><div class="stage"><canvas id="you" role="img" aria-label="Skeleton replay of rep ${shown + 1}"></canvas><span class="tag ${rep.result === "bad" ? "bad" : rep.result === "good" ? "" : "off"}">Rep ${shown + 1} of ${s.total}</span></div><div class="stage"><canvas id="ref" role="img" aria-label="A correct squat to compare with"></canvas><span class="tag off">Correct squat</span></div></div>
       ${s.total > 1 ? `<div class="rep-chips">${s.reps.map((r, k) => `<button class="${r.result} ${k === shown ? "on" : ""}" data-act="show-rep" data-v="${k}" aria-label="Rep ${k + 1}: ${r.result === "good" ? "correct" : r.result === "bad" ? "needs fixing" : "not scored"}">${k + 1}</button>`).join("")}</div>` : ""}
       <section class="card score ${none ? "" : ok ? "on" : "bad"}">${ring((s.score ?? 0) / 100, s.score ?? "–", ok ? "" : "bad")}<div><h2 class="${none ? "" : ok ? "lime" : "red"}">${title}</h2><p class="muted">${line}</p>${none ? "" : "<b style='font-size:12px'>Form score out of 100</b>"}</div></section>
       ${s.shallow ? row("alert", "Depth too shallow", `${n(s.shallow, s.total)}. Lower your hips a little more`, null, { tone: "amber" }) : row("check", "Depth", "Low enough on every rep")}
+      <section class="card" id="depth-card" hidden><h2>Your depth against real squats</h2><div id="depth"></div><small id="depth-text"></small></section>
       ${s.valgus ? row("alert", "Knees caving in", `${n(s.valgus, s.kneesSeen)}. Push your knees out over your toes`, null, { tone: "red" }) : s.kneesSeen ? row("check", "Knees", s.kneesSeen < s.total ? `Good on the ${s.kneesSeen} reps facing the camera` : "Tracked over your toes") : row("info", "Knees", "Face the camera to check them", null, { tone: "muted" })}
       ${s.missed.length ? row("info", `${s.missed.length} ${s.missed.length === 1 ? "try" : "tries"} not counted`, WHY[s.missed.at(-1)] ?? "Not a full squat", null, { tone: "muted" }) : ""}
       ${row("info", "Back", "Not scored. This model checks depth and knees", null, { tone: "muted" })}
       ${none ? "" : `<div class="card tipbox"><span class="lime">${ic("bulb")}</span><div><b>${ok ? "Ready for more: try +2.5 kg" : "Keep the weight light"}</b><br><small>${ok ? "on your next squat session." : "until every rep looks right."}</small></div></div>`}
       ${btn(s.from ? `Save ${s.total} ${s.total === 1 ? "rep" : "reps"} to my workout` : "Save result", "save-check")}${btn(ok ? "Record another set" : "Try again", again, "alt", "camera")}`;
   },
-  mount(el) { const c = el.querySelector("canvas"); return c ? playRep(c, session.reps[shown]) : undefined; },
+  mount(el) {
+    const c = el.querySelector("#you"); if (!c) return;
+    const rep = session.reps[shown], you = playRep(c, rep), ref = playMotion(el.querySelector("#ref"), "squat", { interactive: true });
+    if (session.score >= 80 && el.className) confetti();
+    motionData().then(({ dataset: d }) => {
+      const all = d.Squat.depths, card = el.querySelector("#depth-card");
+      if (!Number.isFinite(rep.minFold)) return;
+      card.hidden = false; card.querySelector("#depth").innerHTML = depthChart(all, [rep.minFold]);
+      card.querySelector("#depth-text").textContent = `Rep ${shown + 1} went deeper than ${deeperThan(all, rep.minFold)}% of ${all.length} correct squats in the dataset.`;
+    }).catch(() => {});
+    return () => { you(); ref.stop(); };
+  },
 };
 
 /* ---------- actions ---------- */
 const current = () => { const d = document.getElementById("log").dataset, w = d.w, i = +d.i; return { w, i, sets: setsOf(w, WORKOUTS[w].list[i]) }; };
 const flip = (list, v) => { const k = list.indexOf(v); if (k < 0) list.push(v); else list.splice(k, 1); };
 export const actions = {
-  "coach-reply": (_, form) => { const t = form.elements.t.value.trim(); if (!t) return; coachSay(t); go("#coach"); redraw(); },
+  "coach-reply": (_, form) => { const t = form.elements.t.value.trim(); if (!t) return; coachSay(t); go("#coach"); redraw(); document.querySelector(".ask input")?.focus({ preventScroll: true }); },
   "ask-coach": (v) => { coachSay(v); redraw(); },
   "in-pain": () => { coachSay("I have pain in this exercise"); go("#coach"); },
-  "drink": () => toast("250 ml added"),
+  "drink": () => {
+    const before = water(), ml = drink(), card = document.querySelector(".water");
+    if (card) { card.style.setProperty("--fill", Math.min(1, ml / WATER_GOAL)); card.querySelector("#water-text").textContent = waterText(ml); pop(card.querySelector(".glass-cup")); } else toast("250 ml added");
+    if (before < WATER_GOAL && ml >= WATER_GOAL) { toast("Water goal reached"); confetti(); }
+  },
+  "clip-play": () => { const v = document.getElementById("clip"); if (v) v.paused ? v.play().catch(() => {}) : v.pause(); },
+  "clip-speed": (_, b) => { const slow = b.getAttribute("aria-pressed") !== "true", v = document.getElementById("clip"); b.setAttribute("aria-pressed", slow); b.classList.toggle("on", slow); if (v) v.playbackRate = slow ? 0.5 : 1; },
+  "lesson": (id, b) => {
+    const [yt, title] = EX[id].mistakes, f = document.createElement("iframe");
+    f.src = `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&playsinline=1&rel=0`; f.title = title; f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.allowFullscreen = true; f.referrerPolicy = "strict-origin-when-cross-origin";
+    b.replaceWith(f); f.focus();
+  },
+  "motion-play": (_, b) => { const m = exercise.motion; if (!m) return; m.playing = !m.playing; b.setAttribute("aria-label", m.playing ? "Pause" : "Play"); b.innerHTML = ic(m.playing ? "pause" : "play", 18); },
+  "motion-speed": (_, b) => { const slow = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", slow); b.classList.toggle("on", slow); if (exercise.motion) exercise.motion.speed = slow ? 0.4 : 1; },
+  "motion-mode": (v, b) => {
+    if (exercise.motion) exercise.motion.mode = v;
+    for (const c of b.parentElement.children) { c.classList.toggle("on", c === b); c.setAttribute("aria-pressed", c === b); }
+    const t = document.getElementById("motion-text"), wrong = v !== "Correct"; t.textContent = CLIPS[b.dataset.clip].modes[v].text; t.className = "motion-text " + (wrong ? "bad" : ""); pop(t, "pop-in");
+    b.closest(".motion").querySelector(".tag").classList.toggle("bad", wrong);
+  },
+  "speak": (_, b) => { S.prefs.speak = S.prefs.speak === false; save(); b.setAttribute("aria-pressed", S.prefs.speak); b.innerHTML = ic(S.prefs.speak ? "sound" : "mute", 20); if (!S.prefs.speak) window.speechSynthesis?.cancel(); },
   "tips-tab": (v) => go("#tips//" + encodeURIComponent(v), true),
   "start-workout": (v) => { startLog(v); go(`#log/${v}/0`); },
   "split-day": (v) => { flip(getDraft().days, v); redraw(); },
@@ -301,8 +420,9 @@ export const actions = {
   "lib-add": (v, b) => { addToDraft(v); toast(`${EX[v].name} added to your new split`); if (b.dataset.mode === "add") back(); },
   "ex-add": (v) => { addToDraft(v); go("#create-split"); },
   "ex-tab": (v) => { setExTab(v); redraw(); },
-  "log-set": () => { const { w, i, sets } = current(), k = sets.findIndex((s) => !s.done); sets[k].done = true; save(); if (k < sets.length - 1) go(`#rest/${w}/${i}/${k + 1}`); else redraw(); },
-  "toggle-set": (v) => { const s = current().sets[v]; s.done = !s.done; save(); redraw(); },
+  "log-set": () => { const { w, i, sets } = current(), k = sets.findIndex((s) => !s.done); sets[k].done = true; justDone = k; save(); buzz(25); if (k < sets.length - 1) go(`#rest/${w}/${i}/${k + 1}`); else redraw(); },
+  "toggle-set": (v) => { const s = current().sets[v]; s.done = !s.done; if (s.done) justDone = +v; save(); redraw(); },
+  "bump": (v) => { const [f, d] = v.split(":"), { sets } = current(), k = sets.findIndex((s) => !s.done), box = document.querySelector(`[data-set="${k}"][data-f="${f}"]`); sets[k][f] = Math.max(f === "reps" ? 1 : 0, sets[k][f] + +d); save(); box.value = sets[k][f]; pop(box); },
   "add-set": () => { const { sets } = current(), l = sets.at(-1); sets.push({ kg: l.kg, reps: l.reps, done: false }); save(); redraw(); },
   "feel": (v) => { setFeel(v); redraw(); },
   "cam-flip": () => formCheck.active?.flip().catch(() => toast("There is no second camera")),
