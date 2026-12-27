@@ -1,18 +1,19 @@
 /** Home, coach, workouts and the camera check. */
-import { S, EX, WORKOUTS, save, week, dayName, currentWorkout, eaten, setsOf, startLog, startedAt, totals, water, drink, WATER_GOAL } from "./store.js";
+import { S, EX, WORKOUTS, save, week, dayName, currentWorkout, eaten, setsOf, startLog, startedAt, totals, water, drink, WATER_GOAL, howTo, useSplit } from "./store.js";
 import { ic, esc, num, btn, iconBtn, top, row, stats, chips, field, ring, photo, squatArt, toast } from "./ui.js";
 import { go, back, redraw } from "./app.js";
 import { FormCheck, playRep } from "./form-check.js";
 import { CLIPS, playMotion, motionData, depthChart, deeperThan } from "./motion.js";
 import { confetti, pop, buzz, calm } from "./fx.js";
-import { worked, fillBodies } from "./body.js";
+import { MUSCLES, worked, fillBodies, bodyPicker } from "./body.js";
+import { VIDEO_BY } from "./library.js";
 
 /** Starts the small moving figures on a screen. Returns the function that stops them. */
 const thumbs = (el) => { const all = [...el.querySelectorAll("canvas[data-clip]")].map((c) => playMotion(c, c.dataset.clip, { small: true })); return () => all.forEach((m) => m.stop()); };
-const thumb = (id) => (EX[id].motion ? `<canvas class="slot" data-clip="${EX[id].motion}" aria-hidden="true"></canvas>` : photo("ex/" + id, "", "slot"));
+const thumb = (id) => (EX[id].motion ? `<canvas class="slot" data-clip="${EX[id].motion}" aria-hidden="true"></canvas>` : photo(EX[id].pic, "", "slot"));
 
 const plusBtn = iconBtn("plus", "#create-split", "New split", "pri");
-const setText = (e) => `Target: ${e.reps} ${e === EX.plank ? "seconds" : "reps"}${e.kg ? ` · ${e.kg} kg` : ""}`;
+const setText = (e) => `Target: ${e.reps} ${e.unit}${e.kg ? ` · ${e.kg} kg` : ""}`;
 const lower = (s) => s.toLowerCase().replaceAll(" ", "");
 
 /* ---------- home ---------- */
@@ -115,42 +116,81 @@ export const createSplit = {
     const d = getDraft();
     return top("New Split") + field("Split name", `<input id="split-name" value="${esc(d.name)}" />`)
       + `<div class="field"><span>Training days</span><div class="nums">${DAYS.map((x) => `<button class="chip round ${d.days.includes(x) ? "on" : ""}" data-act="split-day" data-v="${x}" aria-pressed="${d.days.includes(x)}">${x}</button>`).join("")}</div></div>
-      <div class="field"><span>Target muscles for Day 1</span>${chips(["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Glutes"], d.muscles, "split-muscle")}</div>
-      <div class="between"><h2>Day 1</h2><small>${d.list.length} exercises</small></div>
-      ${d.list.map((id, i) => `<div class="row"><span class="slot">${i + 1}</span><span class="grow"><b>${EX[id].name}</b><small>${EX[id].sets} sets × ${EX[id].reps} reps · ${EX[id].kg} kg</small></span><button class="ibtn" style="border:0" data-act="split-remove" data-v="${id}" aria-label="Remove ${EX[id].name}">${ic("trash", 18)}</button></div>`).join("")}
+      <div class="field"><span>Target muscles</span>${chips(["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Glutes"], d.muscles, "split-muscle")}</div>
+      <div class="between"><h2>Exercises</h2><small>${d.list.length} exercises</small></div>
+      ${d.list.map((id, i) => `<div class="row">${photo(EX[id].pic, "", "slot shot")}<span class="grow"><b>${EX[id].name}</b><small>${EX[id].sets} sets × ${EX[id].reps} ${EX[id].unit}${EX[id].kg ? ` · ${EX[id].kg} kg` : ""}</small></span><button class="ibtn" style="border:0" data-act="split-remove" data-v="${id}" aria-label="Remove ${EX[id].name}">${ic("trash", 18)}</button></div>`).join("")}
       ${btn("Add exercise", "#library/add", "line", "plus")}<span class="push"></span>${btn("Save split", "split-save")}`;
   },
   mount: (el) => el.querySelector("#split-name").addEventListener("input", (e) => { getDraft().name = e.target.value; }),
 };
 
-let libGroup = "All";
-export const setLibGroup = (g) => { libGroup = g; };
+const GROUPS = ["All", "Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Full body", "Cardio", "Stretching"];
+const GEAR = ["Any equipment", "Bodyweight", "Dumbbell", "Barbell", "Machine", "Cable", "Kettlebell", "Band", "Bars and rings"];
+const PAGE = 30;
+const lib = { muscle: "", map: false, group: GROUPS[0], gear: GEAR[0], q: "", y: 0, shown: PAGE }; // kept, so "back" returns to the same place
+const libRow = (mode) => ([id, e]) => `<div class="row lib"><button class="grow" data-go="#exercise/${id}">${thumb(id)}<span><b>${e.name}</b><small>${[...[...e.work.main].sort((a, b) => (b === lib.muscle) - (a === lib.muscle)).slice(0, 2), e.gear].join(" · ")}</small><small class="lime">${e.level}</small></span></button>
+      <span class="end">${e.ai ? `<span class="tag">AI CHECK</span>` : e.video ? `<span class="tag off">VIDEO</span>` : "<i></i>"}<button class="add" data-act="lib-add" data-v="${id}" data-mode="${mode ?? ""}" aria-label="Add ${e.name} to my split">${ic("plus", 16)}</button></span></div>`;
 export const library = {
   tab: "workout", cls: "glow",
-  html: (mode) => top("Exercise Library") + row("chart", "Moves from real recordings", "Squat, bench press and deadlift", "#dataset") + `<input type="search" id="q" placeholder="Search exercises" aria-label="Search exercises" />`
-    + chips(["All", "Chest", "Back", "Legs", "Shoulders", "Arms", "Core"], libGroup, "lib-group", "scroll")
-    + `<div class="stack" id="lib">${Object.entries(EX).filter(([, e]) => libGroup === "All" || e.group === libGroup).map(([id, e]) => `<div class="row lib" data-name="${lower(e.name + e.muscles.join(""))}">
-      <button class="grow" data-go="#exercise/${id}">${thumb(id)}<span><b>${e.name}</b><small>${e.muscles.slice(0, 2).join(" · ")}</small><small class="lime">${e.level}</small></span></button>
-      <span class="end">${e.ai ? `<span class="tag">AI CHECK</span>` : e.soon ? `<span class="tag off">AI SOON</span>` : "<i></i>"}<button class="add" data-act="lib-add" data-v="${id}" data-mode="${mode ?? ""}" aria-label="Add ${e.name} to my split">${ic("plus", 16)}</button></span></div>`).join("")}</div><p class="center muted" id="none" hidden>No exercise with this name.</p>`,
-  mount(el) {
-    const stop = thumbs(el);
-    el.querySelector("#q").addEventListener("input", (e) => {
-      let shown = 0;
-      for (const r of el.querySelectorAll(".lib")) { r.hidden = !r.dataset.name.includes(lower(e.target.value)); shown += !r.hidden; }
-      el.querySelector("#none").hidden = shown > 0;
-    });
-    return stop;
+  html(mode, m) {
+    if (mode === "muscle") { // from the muscle map: start with this muscle, then it is the normal library
+      Object.assign(lib, { muscle: MUSCLES[m] ? m : "", map: true, group: GROUPS[0], gear: GEAR[0], q: "", y: 0, shown: PAGE });
+      history.replaceState(history.state, "", "#library");
+    }
+    return top("Exercise Library") + `<div class="find"><input type="search" id="q" value="${esc(lib.q)}" placeholder="Search ${Object.keys(EX).length} exercises" aria-label="Search exercises" /><button class="chip" id="map-open" aria-controls="pick">${ic("body", 20)}Body</button></div>
+      <section class="pick" id="pick" hidden><small>Tap a muscle to see its main exercises</small><div class="bodies solo picker"></div><div class="chips scroll" id="names">${Object.keys(MUSCLES).map((k) => `<button class="chip" data-m="${k}">${k}</button>`).join("")}</div></section>
+      <div id="groups">${chips(GROUPS, lib.group, "lib-group", "scroll")}</div>` + chips(GEAR, lib.gear, "lib-gear", "scroll")
+      + `<div class="between found"><small id="count" role="status"></small><button class="chip on" id="unpick" hidden></button></div><div class="stack" id="lib"></div><p class="center muted" id="none" hidden>No exercise matches. Try another word or remove a filter.</p><i id="more"></i>`;
+  },
+  mount(el, mode) {
+    const $ = (q) => el.querySelector(q), box = $("#lib"), f = lib, all = Object.entries(EX);
+    let list = [], drawn = 0, stops = [];
+    const draw = (to) => {
+      const at = box.children.length; box.insertAdjacentHTML("beforeend", list.slice(drawn, to).map(libRow(mode)).join("")); drawn = Math.min(to, list.length); f.shown = Math.max(PAGE, drawn);
+      for (const r of [...box.children].slice(at)) stops.push(thumbs(r));
+    };
+    const fill = (n = PAGE) => {
+      const words = f.q.toLowerCase().split(/[\s-]+/).filter(Boolean);
+      list = all.filter(([, e]) => (f.group === "All" || e.group === f.group) && (f.gear === GEAR[0] || e.gear === f.gear) && (!f.muscle || e.work.main.includes(f.muscle))
+        && (!words.length || ((t) => words.every((w) => t.includes(w)))(`${e.name} ${lower(e.name)} ${e.muscles.join(" ")} ${e.gear} ${e.group}`.toLowerCase())));
+      stops.forEach((s) => s()); stops = []; box.replaceChildren(); drawn = 0; draw(n);
+      $("#count").textContent = `${list.length} ${list.length === 1 ? "exercise" : "exercises"}`; $("#none").hidden = list.length > 0;
+    };
+    $("#q").addEventListener("input", (e) => { f.q = e.target.value; fill(); });
+    library.pick = (k, v) => { f[k] = v; for (const b of el.querySelectorAll(`[data-act=lib-${k}]`)) { const on = b.dataset.v === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); } fill(); };
+    // the body: a tap keeps only the exercises whose main muscle it is, a second tap clears it
+    const body = bodyPicker($("#pick"), (m) => { f.muscle = f.muscle === m ? "" : m; if (f.muscle) f.group = GROUPS[0]; buzz(8); showBody(); fill(); });
+    const showBody = () => {
+      $("#pick").hidden = !f.map; $("#groups").hidden = f.map; $("#map-open").classList.toggle("on", f.map); $("#map-open").setAttribute("aria-expanded", f.map);
+      $("#unpick").hidden = !f.muscle; $("#unpick").innerHTML = `${f.muscle} ${ic("close", 14)}`; $("#unpick").setAttribute("aria-label", `Remove ${f.muscle} filter`);
+      for (const b of el.querySelectorAll("[data-act=lib-group]")) { const on = b.dataset.v === f.group; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
+      if (f.map) body(f.muscle);
+    };
+    $("#map-open").addEventListener("click", () => { f.map = !f.map; if (!f.map) f.muscle = ""; showBody(); fill(); });
+    $("#unpick").addEventListener("click", () => { f.muscle = ""; showBody(); fill(); });
+    showBody();
+    const y = f.y; f.y = 0; fill(y ? f.shown : PAGE);
+    if (y) setTimeout(() => scrollTo(0, y));
+    box.addEventListener("click", (e) => { if (e.target.closest("[data-go]")) f.y = scrollY; });
+    const see = new IntersectionObserver((x) => { if (x[0].isIntersecting && drawn < list.length) { draw(drawn + PAGE); see.unobserve($("#more")); see.observe($("#more")); } }, { rootMargin: "600px" });
+    see.observe($("#more"));
+    return () => { see.disconnect(); stops.forEach((s) => s()); };
   },
 };
 
 let exTab = "Video";
 export const setExTab = (t) => { exTab = t; };
-const CREDIT = `<a href="https://wger.de" target="_blank" rel="noopener">Video: Goulart, wger.de</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>`;
+const link = (url, t) => `<a href="${url}" target="_blank" rel="noopener">${t}</a>`;
+const credit = (id) => (VIDEO_BY[id] ? `Video: ${VIDEO_BY[id]}` : `${link("https://wger.de", "Video: Goulart, wger.de")} · ${link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")}`);
+const REPDB = link("https://repdb.co", "Exercise data by RepDB (repdb.co)");
+/** Two pictures that fade into each other: the start and the end of one rep. */
+const poses = (e) => `<div class="stage poses ${e.poses.length > 1 ? "two" : ""} ${calm() ? "still" : ""}">${e.poses.map((p, i) => photo(p, `${e.name}${e.poses.length > 1 ? (i ? ", end position" : ", start position") : ""}`)).join("")}
+    ${e.poses.length > 1 ? `<span class="tag">Start</span><span class="tag">End</span><div class="play">${iconBtn(calm() ? "play" : "pause", "poses-play", calm() ? "Play" : "Pause")}</div>` : ""}</div><small class="credit">${REPDB}</small>`;
 /** The correct way to do the exercise. A plank does not move, so it is a picture with the line to hold. */
 const clip = (id, e) => (id === "plank"
   ? `<div class="stage clip"><svg class="hold" viewBox="0 0 800 450" role="img" aria-label="Plank with a straight line from shoulders to heels"><image href="img/ex/plank.webp" width="800" height="534" y="-84"/><path d="M523 241L334 269L127 302" pathLength="1"/><circle cx="523" cy="241" r="8"/><circle cx="334" cy="269" r="8"/><circle cx="127" cy="302" r="8"/></svg><span class="tag">One straight line</span></div>`
-  : `<div class="stage clip"><video id="clip" src="video/${id}.mp4" poster="img/ex/${id}.webp" muted loop playsinline ${calm() ? "" : "autoplay"} preload="auto" aria-label="${e.name}, done correctly"></video><span class="tag">Correct form</span>
-    <div class="play">${iconBtn(calm() ? "play" : "pause", "clip-play", calm() ? "Play" : "Pause")}<button class="chip" data-act="clip-speed" aria-pressed="false">Slow</button></div><i class="clip-bar"></i></div><small class="credit">${CREDIT}</small>`);
+  : `<div class="stage clip"><video id="clip" src="video/${id}.mp4" poster="img/${e.pic}.webp" muted loop playsinline ${calm() ? "" : "autoplay"} preload="auto" aria-label="${e.name}, done correctly"></video><span class="tag">Correct form</span>
+    <div class="play">${iconBtn(calm() ? "play" : "pause", "clip-play", calm() ? "Play" : "Pause")}<button class="chip" data-act="clip-speed" aria-pressed="false">Slow</button></div><i class="clip-bar"></i></div><small class="credit">${credit(id)}</small>`);
 /** YouTube loads only after a tap, so the page stays light and nothing is sent before that. */
 const lesson = (id, [, title, by, time]) => `<div class="stage clip"><button class="lesson" data-act="lesson" data-v="${id}">${photo("ex/" + id)}<i>${ic("play", 30)}</i><span><b>${title}</b><small>${by} · ${time} · plays from YouTube</small></span></button></div>`;
 
@@ -158,21 +198,25 @@ export const exercise = {
   cls: "glow",
   html(id) {
     if (!EX[id]) id = "squat";
-    const e = EX[id], m = e.motion, tabs = [id === "plank" ? "Picture" : "Video", "Mistakes", ...(m ? ["Start / Peak", "3D"] : [])], tab = tabs.includes(exTab) ? exTab : tabs[0], bad = tab === "Mistakes";
-    const stage = tab === tabs[0] ? clip(id, e) : bad ? lesson(id, e.mistakes)
+    const e = EX[id], m = e.motion, tabs = e.lib ? [...(e.video ? ["Video"] : []), "Pictures"] : [id === "plank" ? "Picture" : "Video", "Mistakes", ...(m ? ["Start / Peak", "3D"] : [])], tab = tabs.includes(exTab) ? exTab : tabs[0], bad = tab === "Mistakes";
+    const stage = tab === "Pictures" ? poses(e) : tab === tabs[0] ? clip(id, e) : bad ? lesson(id, e.mistakes)
       : tab === "Start / Peak" ? `<div class="duo">${[["Start", 0], ["Peak", 1]].map(([t, f]) => `<div class="stage"><canvas data-still="${f}" role="img" aria-label="${t} position"></canvas><span class="tag off">${t}</span></div>`).join("")}</div>`
       : `<section class="motion"><div class="stage tall"><canvas id="figure" tabindex="0" role="img" aria-label="${e.name}, moving 3D figure. Drag or use the arrow keys to turn it"></canvas><span class="tag" id="angle" hidden></span><small class="hint">Drag to turn</small>
         <div class="play">${iconBtn(calm() ? "play" : "pause", "motion-play", calm() ? "Play" : "Pause")}<button class="chip" data-act="motion-speed" aria-pressed="false">Slow</button></div></div>
         <div class="chips fill">${Object.keys(CLIPS[m].modes).map((k, i) => `<button class="chip ${i ? "" : "on"}" data-act="motion-mode" data-v="${k}" data-clip="${m}" aria-pressed="${!i}">${k}</button>`).join("")}</div><p class="motion-text" id="motion-text" role="status">${CLIPS[m].modes.Correct.text}</p></section>`;
-    return top(e.short ?? e.name) + `<div class="seg">${tabs.map((t) => `<button class="chip ${t === tab ? "on" : ""}" data-act="ex-tab" data-v="${t}" aria-pressed="${t === tab}">${t}</button>`).join("")}</div>` + stage
+    return top(e.short ?? e.name) + (tabs.length < 2 ? "" : `<div class="seg">${tabs.map((t) => `<button class="chip ${t === tab ? "on" : ""}" data-act="ex-tab" data-v="${t}" aria-pressed="${t === tab}">${t}</button>`).join("")}</div>`) + stage
+        + (e.lib ? `<div class="chips facts">${[e.level, e.gear, `${e.sets} × ${e.reps} ${e.unit}`].map((t) => `<span class="tag off">${t}</span>`).join("")}</div>` : "")
       + (bad ? `<section class="card"><h2 style="display:flex;gap:8px"><span class="red">${ic("alert")}</span>What to avoid</h2><ol class="tips bad">${e.avoid.map((t) => `<li>${t}</li>`).join("")}</ol></section>${m ? `<button class="row" data-act="ex-tab" data-v="3D"><span class="slot">${ic("flip")}</span><span class="grow"><b>See a mistake in 3D</b><small>Pick it under the moving figure</small></span>${ic("next", 18)}</button>` : ""}`
-        : `<section class="card"><h2 style="display:flex;gap:8px"><span class="lime">${ic("bulb")}</span>Golden tips</h2><ol class="tips">${e.tips.map((t) => `<li>${t}</li>`).join("")}</ol></section>`)
+        : `<section class="card" id="steps"><h2>How to do it</h2><p class="muted">Loading…</p></section>` + (e.lib ? "" : `<section class="card"><h2 style="display:flex;gap:8px"><span class="lime">${ic("bulb")}</span>Golden tips</h2><ol class="tips">${e.tips.map((t) => `<li>${t}</li>`).join("")}</ol></section>`))
       + worked(id) + (m && !bad && tab !== tabs[0] ? row("chart", "Recorded from a real lifter", "See the data behind this move", "#dataset") : "")
-      + `<span class="push"></span>${btn("Add to my split", "ex-add", "alt").replace("<button", `<button data-v="${id}"`)}${e.ai ? btn("Check my form with AI", "#form-check", "", "camera") : `<button class="btn" disabled>${e.soon ? "AI form check: squat only for now" : "No AI form check for this exercise"}</button>`}`;
+      + `<span class="push"></span>${btn("Add to my split", "ex-add", "alt").replace("<button", `<button data-v="${id}"`)}${e.lib ? "" : e.ai ? btn("Check my form with AI", "#form-check", "", "camera") : `<button class="btn" disabled>${e.soon ? "AI form check: squat only for now" : "No AI form check for this exercise"}</button>`}`;
   },
   mount(el, id) {
     const m = (EX[id] ?? EX.squat).motion, main = el.querySelector("#figure"), tag = el.querySelector("#angle"), video = el.querySelector("#clip"), all = [];
     fillBodies(el);
+    const box = el.querySelector("#steps"), list = (l) => `<ol class="tips">${l.map((t) => `<li>${esc(t)}</li>`).join("")}</ol>`;
+    if (box) howTo().then((all) => { const e = EX[id] ? id : "squat", [what, steps, tips] = all[e]; box.innerHTML = `<h2>How to do it</h2><p class="muted">${esc(what)}</p>${list(steps)}${EX[e].lib && tips.length ? `<h2>Tips</h2>${list(tips)}` : ""}`; })
+      .catch(() => { box.querySelector("p").textContent = "The steps did not load. Check your internet"; });
     if (video) {
       video.muted = true; // the attribute alone is ignored when the page is built from text
       const bar = el.querySelector(".clip-bar"); let f;
@@ -222,9 +266,9 @@ export const log = {
     return top(W.name, { sub: `Exercise ${i + 1} of ${W.list.length} · ${mins} min`, left: iconBtn("back", i ? `#log/${w}/${i - 1}` : "#split", i ? "Previous exercise" : "Back") })
       + `<div class="steps">${W.list.map((_, k) => `<i class="${k <= i ? "on" : ""}"></i>`).join("")}</div><div class="cols stack"><div class="stack" id="log" data-w="${w}" data-i="${i}">
       <div class="between"><div><h1 style="font-size:23px">${e.name}</h1><small>${e.muscles.join(" · ")}</small></div>${iconBtn("play", `#exercise/${id}`, "How to do it", "soft")}</div>
-      <div class="row"><span class="slot">${ic("chart")}</span><span class="grow"><small>AI target for today</small><b>${e.kg ? e.kg + " kg × " : ""}${e.reps} ${id === "plank" ? "seconds" : "reps"}</b></span>${e.kg ? `<span class="tag">+2.5 kg</span>` : ""}</div>
+      <div class="row"><span class="slot">${ic("chart")}</span><span class="grow"><small>AI target for today</small><b>${e.kg ? e.kg + " kg × " : ""}${e.reps} ${e.unit}</b></span>${e.kg ? `<span class="tag">+2.5 kg</span>` : ""}</div>
       ${e.ai && now >= 0 ? btn("Count this set with the camera", `#form-check/${w}/${i}`, "line", "camera") : ""}
-      <div class="set head"><span>SET</span><span>KG</span><span>${id === "plank" ? "SEC" : "REPS"}</span><span>DONE</span></div>
+      <div class="set head"><span>SET</span><span>KG</span><span>${{ seconds: "SEC", minutes: "MIN" }[e.unit] ?? "REPS"}</span><span>DONE</span></div>
       ${sets.map((s, k) => `<div class="set ${s.done ? "done" : k === now ? "now" : ""} ${k === justDone ? "just" : ""}"><b>${k + 1}</b><input type="number" inputmode="decimal" min="0" value="${s.kg}" data-set="${k}" data-f="kg" aria-label="Set ${k + 1} weight in kg" /><input type="number" inputmode="numeric" min="0" value="${s.reps}" data-set="${k}" data-f="reps" aria-label="Set ${k + 1} reps" /><button class="tick" data-act="toggle-set" data-v="${k}" aria-pressed="${s.done}" aria-label="Set ${k + 1} done">${ic("check", 16)}</button></div>${k === now ? `<div class="chips fill bump">${[...(e.kg ? [["kg", -2.5], ["kg", 2.5]] : []), ["reps", -1], ["reps", 1]].map(([f, d]) => `<button class="chip" data-act="bump" data-v="${f}:${d}">${d > 0 ? "+" : "−"}${Math.abs(d)} ${f === "kg" ? "kg" : id === "plank" ? "sec" : Math.abs(d) === 1 ? "rep" : "reps"}</button>`).join("")}</div>` : ""}`).join("")}
       ${btn("Add set", "add-set", "alt", "plus")}${main}${btn("Finish workout", `#summary/${w}`, "ghost")}</div>
       <aside class="card web-only" style="flex-direction:column"><h2>Up next</h2>${W.list.slice(i + 1).map((x) => `<button class="row ex-row" data-go="#log/${w}/${W.list.indexOf(x)}"><b>${EX[x].name}</b></button>`).join("") || "<small>This is the last exercise.</small>"}</aside></div>`;
@@ -415,8 +459,10 @@ export const actions = {
   "split-day": (v) => { flip(getDraft().days, v); redraw(); },
   "split-muscle": (v) => { flip(getDraft().muscles, v); redraw(); },
   "split-remove": (v) => { flip(getDraft().list, v); redraw(); },
-  "split-save": () => { const d = getDraft(); if (!d.name.trim() || !d.days.length || !d.list.length) return toast("Add a name, a day and an exercise first"); S.split = d; save(); resetDraft(); toast("Split saved"); go("#split"); },
-  "lib-group": (v) => { setLibGroup(v); redraw(); },
+  "split-save": () => { const d = getDraft(); if (!d.name.trim() || !d.days.length || !d.list.length) return toast("Add a name, a day and an exercise first"); S.split = d; useSplit(); save(); resetDraft(); toast("Split saved"); go("#split"); },
+  "lib-group": (v) => library.pick("group", v),
+  "lib-gear": (v) => library.pick("gear", v),
+  "poses-play": (_, b) => { const on = b.closest(".poses").classList.toggle("still"); b.setAttribute("aria-label", on ? "Play" : "Pause"); b.innerHTML = ic(on ? "play" : "pause"); },
   "lib-add": (v, b) => { addToDraft(v); toast(`${EX[v].name} added to your new split`); if (b.dataset.mode === "add") back(); },
   "ex-add": (v) => { addToDraft(v); go("#create-split"); },
   "ex-tab": (v) => { setExTab(v); redraw(); },

@@ -1,4 +1,5 @@
 /** Demo data and the user's state. State stays on the device (localStorage). */
+import { LIB, VIDEOS } from "./library.js";
 const KEY = "fitmate-app-v1";
 
 export const EX = {
@@ -52,13 +53,28 @@ export const EX = {
     mistakes: ["6LqqeBtFn9M", "Plank technique and mistakes", "Get Exercise Confident", "2:44"] },
 };
 
+// the 12 above come first and keep their own data; the rest of the library is added after them
+const MINUTES = ["Cardio machine"], OUTSIDE = ["running", "walking", "cycling", "treadmill-running", "incline-treadmill-walk"];
+for (const [id, rep, name, group, gear, level, main, help, only, timed] of LIB) {
+  const own = EX[id], unit = group === "Cardio" ? (MINUTES.includes(gear) || OUTSIDE.includes(id) ? "minutes" : "seconds") : timed ? "seconds" : "reps";
+  const more = { gear, unit, poses: (only || ["start", "peak"]).map((p) => `lib/${rep || id}-${p}`), video: VIDEOS.has(id) };
+  if (own) Object.assign(own, more, { pic: "ex/" + id });
+  else EX[id] = { name, group, level, work: { main, help }, muscles: main, kg: 0, sets: unit === "minutes" ? 1 : 3, reps: { minutes: 10, seconds: 30, reps: 12 }[unit], lib: true, pic: more.poses.at(-1), ...more };
+}
+let steps;
+/** Exercise id -> [what it is, steps, tips]. Read once, when the first exercise opens. */
+export const howTo = () => (steps ??= fetch("steps.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch((e) => { steps = null; throw e; }));
+
 export const WORKOUTS = {
   upperA: { name: "Upper Body A", focus: "Chest · Back · Shoulders", min: 55, list: ["bench", "row", "ohp", "pulldown", "lateral"] },
   lowerA: { name: "Lower Body A", focus: "Quads · Glutes · Calves", min: 50, list: ["squat", "legpress", "legcurl", "calf", "plank"] },
   upperB: { name: "Upper Body B", focus: "Back · Shoulders · Arms", min: 55, list: ["row", "ohp", "bench", "pulldown", "pushdown"] },
   lowerB: { name: "Lower Body B", focus: "Hamstrings · Glutes · Core", min: 50, list: ["deadlift", "squat", "legcurl", "calf", "plank"] },
 };
-const WEEK = { 6: "upperA", 0: "lowerA", 2: "upperB", 3: "lowerB" }; // Date.getDay() -> workout
+const PLAN = { 6: "upperA", 0: "lowerA", 2: "upperB", 3: "lowerB" }; // Date.getDay() -> workout
+const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** The workout of a day: the user's own split when there is one, else the ready plan. */
+const planned = (n) => (WORKOUTS.mine ? (S.split.days.includes(DAY[n]) ? "mine" : null) : PLAN[n] ?? null);
 
 export const dayName = (d, long) => d.toLocaleDateString("en", { weekday: long ? "long" : "short" });
 /** The training week starts on Saturday. */
@@ -66,14 +82,14 @@ export function week(today = new Date()) {
   const start = new Date(today); start.setDate(today.getDate() - ((today.getDay() + 1) % 7));
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(start); d.setDate(start.getDate() + i);
-    return { date: d, id: WEEK[d.getDay()] ?? null, today: d.toDateString() === today.toDateString() };
+    return { date: d, id: planned(d.getDay()), today: d.toDateString() === today.toDateString() };
   });
 }
 /** Today's workout, or the next one when today is a rest day. */
 export function currentWorkout() {
   for (let i = 0; i < 7; i++) {
     const d = new Date(); d.setDate(d.getDate() + i);
-    const id = WEEK[d.getDay()];
+    const id = planned(d.getDay());
     if (id) return { id, date: d, inDays: i, ...WORKOUTS[id] };
   }
 }
@@ -103,7 +119,16 @@ let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { /* private mode or damaged data: start fresh */ }
 export const S = { ...structuredClone(START), ...saved };
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* storage is full or blocked */ } };
-export const signOut = () => { Object.assign(S, structuredClone(START)); save(); };
+/** Turns the saved split into a workout. Call it after S.split changes. */
+export function useSplit() {
+  delete WORKOUTS.mine;
+  const list = S.split?.list?.filter((id) => EX[id]) ?? [];
+  if (!list.length || !S.split.days?.length) return;
+  const text = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt()};`);
+  WORKOUTS.mine = { name: text(S.split.name), focus: [...new Set(list.flatMap((id) => EX[id].work.main))].slice(0, 3).join(" · "), min: 5 + list.reduce((a, id) => a + EX[id].sets * 3, 0), list };
+}
+useSplit();
+export const signOut = () => { Object.assign(S, structuredClone(START)); useSplit(); save(); };
 
 export const eaten = () => S.meals.reduce((a, m) => ({ kcal: a.kcal + m.kcal, p: a.p + m.p, c: a.c + m.c, f: a.f + m.f }), { kcal: 0, p: 0, c: 0, f: 0 });
 

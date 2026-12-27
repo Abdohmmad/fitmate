@@ -1,7 +1,7 @@
 /** The body drawing (front and back), the muscle map screen and the small "muscles worked" bodies.
  *  Drawing: react-native-body-highlighter, MIT License, Copyright (c) 2022 ELABBASSI Hicham (see CREDITS.md). */
 import { S, EX, muscleSets } from "./store.js";
-import { top, btn, photo } from "./ui.js";
+import { top, btn, photo, ic } from "./ui.js";
 import { buzz, calm } from "./fx.js";
 
 /** Muscle -> the shapes that draw it, the side where it is seen best, and what it does. */
@@ -12,6 +12,7 @@ export const MUSCLES = {
   Forearms: [["forearm"], "front", "Holds the bar. This is your grip."],
   Core: [["abs", "obliques"], "front", "Keeps your trunk stiff under load."],
   Quads: [["quadriceps"], "front", "Straightens your knees when you stand up."],
+  "Inner thighs": [["adductors"], "front", "Pulls your legs together and steadies your knees."],
   Back: [["upper-back"], "back", "Pulls your arms down and back."],
   Traps: [["trapezius"], "back", "Lifts and steadies your shoulder blades."],
   Triceps: [["triceps"], "back", "Straightens your elbows when you push."],
@@ -31,8 +32,20 @@ export function fillBodies(el) {
   const boxes = [...el.querySelectorAll("[data-body]")];
   if (boxes.length) drawing().then((d) => boxes.forEach((b) => { const w = EX[b.dataset.body]?.work; b.innerHTML = ["front", "back"].slice(0, w ? 2 : 1).map((s) => side(d, s, (m) => (w?.main.includes(m) ? "main" : w?.help.includes(m) ? "help" : ""))).join(""); })).catch(() => boxes.forEach((b) => b.remove()));
 }
+/** Front and back side by side, to choose a muscle. Returns the function that marks the chosen one and draws the body the first time. */
+export function bodyPicker(el, onPick) {
+  const box = el.querySelector(".picker"), names = el.querySelector("#names"); let now = "", asked = false;
+  const mark = () => {
+    for (const x of el.querySelectorAll("[data-m]")) { const on = x.dataset.m === now; x.classList.toggle("on", on); if (x.tagName === "BUTTON") { x.setAttribute("aria-pressed", on); if (on) names.scrollTo({ left: x.offsetLeft - (names.clientWidth - x.offsetWidth) / 2, behavior: calm() ? "auto" : "smooth" }); } }
+  };
+  el.addEventListener("click", (e) => { const m = e.target.closest("[data-m]")?.dataset.m; if (m) onPick(m); });
+  return (m) => {
+    now = m; mark();
+    if (!asked) { asked = true; drawing().then((d) => { box.innerHTML = side(d, "front", () => "") + side(d, "back", () => ""); mark(); }).catch(() => { asked = false; box.textContent = "The body did not load. Use the names below"; }); }
+  };
+}
 /** The "Muscles worked" card of an exercise. */
-export const worked = (id) => { const w = EX[id].work; return `<section class="card worked"><div class="bodies" data-body="${id}"></div><div class="grow"><h2>Muscles worked</h2>${[["Main", w.main, "main"], ["Helping", w.help, "help"]].filter((x) => x[1].length).map(([t, l, c]) => `<small><i class="${c}"></i>${t}</small><div class="chips">${l.map((m) => `<button class="chip" data-go="#muscle-map/${encodeURIComponent(m)}">${m}</button>`).join("")}</div>`).join("")}</div></section>`; };
+export const worked = (id) => { const w = EX[id].work; if (!w.main.length) return ""; return `<section class="card worked"><div class="bodies" data-body="${id}"></div><div class="grow"><h2>Muscles worked</h2>${[["Main", w.main, "main"], ["Helping", w.help, "help"]].filter((x) => x[1].length).map(([t, l, c]) => `<small><i class="${c}"></i>${t}</small><div class="chips">${l.map((m) => `<button class="chip" data-go="#muscle-map/${encodeURIComponent(m)}">${m}</button>`).join("")}</div>`).join("")}</div></section>`; };
 
 /* ---------- the map ---------- */
 let picked = "Quads", mode = "plan";
@@ -70,10 +83,11 @@ export const muscleMap = {
     const paint = () => {
       for (const p of el.querySelectorAll(".face .m")) { p.style.setProperty("--c", LEVEL[level(sets[p.dataset.m]?.[mode] ?? 0)][1]); p.classList.toggle("on", p.dataset.m === picked); }
       for (const c of el.querySelectorAll("#names .chip")) { const on = c.dataset.m === picked; c.classList.toggle("on", on); c.setAttribute("aria-pressed", on); if (on) names.scrollTo({ left: c.offsetLeft - (names.clientWidth - c.offsetWidth) / 2, behavior: calm() ? "auto" : "smooth" }); }
-      const s = sets[picked] ?? { plan: 0, done: 0 }, lv = level(s[mode]), list = Object.entries(EX).filter(([, e]) => e.work.main.includes(picked)).concat(Object.entries(EX).filter(([, e]) => e.work.help.includes(picked)));
+      const s = sets[picked] ?? { plan: 0, done: 0 }, lv = level(s[mode]), list = Object.entries(EX).filter(([, e]) => e.work.main.includes(picked)).concat(Object.entries(EX).filter(([, e]) => !e.lib && e.work.help.includes(picked))).slice(0, 10);
       $("#muscle").innerHTML = `<div class="between"><h2>${picked}</h2><span class="tag" style="background:none;border:1px solid ${LEVEL[lv][1]};color:${lv === "none" ? "var(--muted)" : LEVEL[lv][1]}">${LEVEL[lv][0]}</span></div><p class="muted">${MUSCLES[picked][2]}</p>
         <div class="between"><small>${n1(s.done)} of ${n1(s.plan)} sets done this week</small></div><div class="bar"><i style="width:${s.plan ? Math.min(100, (s.done / s.plan) * 100) : 0}%"></i></div><p>${ADVICE[lv]}</p>
-        <div class="reel">${list.map(([id, e]) => `<button data-go="#exercise/${id}">${photo("ex/" + id)}<b>${e.short ?? e.name}</b><small>${e.work.main.includes(picked) ? "Main muscle" : "Helps"}</small></button>`).join("")}</div>`;
+        <div class="reel">${list.map(([id, e]) => `<button data-go="#exercise/${id}">${photo(e.pic)}<b>${e.short ?? e.name}</b><small>${e.work.main.includes(picked) ? "Main muscle" : "Helps"}</small></button>`).join("")}</div>
+        <button class="btn alt" data-go="#library/muscle/${encodeURIComponent(picked)}">${ic("search", 18)}All ${picked.toLowerCase()} exercises</button>`;
     };
     const pick = (m, jump) => {
       picked = m; buzz(8); paint();

@@ -1,8 +1,10 @@
 # Credits
 
-**Exercise clips** (`video/*.mp4` and `img/ex/*.webp`, except `plank.webp`): cut, resized and compressed from videos by **Goulart** on [wger.de](https://wger.de), licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The cut versions here are shared under the same license. `training/make_clips.py` lists the source file and time of each clip.
+**Exercise clips** (`video/*.mp4` and the pictures `img/ex/*.webp`, except `plank.webp`): cut, resized and compressed from videos by **Goulart** on [wger.de](https://wger.de), licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The cut versions here are shared under the same license. `training/make_clips.py` lists the source file and time of each clip.
 
 **Plank picture** (`img/ex/plank.webp`): [free-exercise-db](https://github.com/yuhonas/free-exercise-db), released under The Unlicense (public domain).
+
+**Exercise library** (`library.js`, `steps.json`, `img/lib/*.webp`): [Exercise data by RepDB (repdb.co)](https://repdb.co). Copyright (c) 2026 Sergei Argutin (RepDB). Used inside this app under the [RepDB Free Tier License 1.0](https://github.com/RepDB/exercise-dataset/blob/HEAD/LICENSE-DATA.md): credit is required, the files may not be republished as a dataset or an API, and the pictures may not be used with generative models. This license is not the license of the FitMate code. If you want the data, take it from RepDB. `training/make_library.py` makes these files.
 
 **"Mistakes" videos**: not copied. They play from YouTube in its own player, and belong to the channels named under each one.
 

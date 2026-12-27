@@ -221,3 +221,14 @@ ol.tips { list-style: none; padding: 0; display: grid; gap: 10px; counter-reset:
 @keyframes pop { 40% { scale: 1.14; } } @keyframes tick { from { scale: .3; opacity: 0; } } @keyframes just { 30% { background: #344719; } } @keyframes dot { 30% { transform: translateY(-5px); background: var(--lime); } 60% { transform: none; } } @keyframes wave { to { transform: translateX(20px); } }
 @keyframes float { from { transform: translateY(5px) rotate(-5deg); } to { transform: translateY(-5px) rotate(5deg); } } @keyframes drift { to { transform: scale(1.1); } } @keyframes breathe { to { box-shadow: 0 0 0 44px #bbf24612; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+
+/* exercise library */
+.slot.shot { object-fit: cover; } .find { display: flex; gap: 10px; align-items: center; } .find input { flex: 1; min-width: 0; } #map-open { flex: none; display: flex; align-items: center; gap: 6px; align-self: stretch; border-radius: 16px; } .found { min-height: 36px; margin-block: -6px; } #unpick { display: flex; align-items: center; gap: 6px; padding-block: 6px; min-height: 36px; } #unpick[hidden] { display: none; }
+.pick { display: grid; gap: 12px; min-width: 0; } .pick[hidden] { display: none; } .pick > small { text-align: center; } .picker.bodies { height: 300px; gap: 28px; } .picker.bodies svg { width: 138px; }
+.picker .m { cursor: pointer; fill: #55673f; transition: fill .25s; } .picker .m:hover { fill: #7d9a4b; } .picker .m.on { fill: var(--lime); }
+#more { height: 1px; } .facts { margin-top: -4px; }
+.stage.poses { height: auto; aspect-ratio: 1; max-height: 420px; padding: 0; background: #d9eefa; } .poses img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.poses .tag { right: auto; left: 14px; min-width: 52px; text-align: center; background: #10160e; }
+.poses.two img:nth-of-type(2), .poses.two .tag:nth-of-type(2) { animation: pose 3.2s ease-in-out infinite; }
+.poses.still * { animation-play-state: paused; }
+@keyframes pose { 0%, 38% { opacity: 0; } 50%, 88% { opacity: 1; } 100% { opacity: 0; } }
