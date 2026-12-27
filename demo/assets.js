@@ -3,6 +3,8 @@
  * CDN mirror of this repository first, and keep the result on the device: it is
  * downloaded once, not again after every update of the page.
  */
+// paths are relative to this file, so pages in sub-folders (app/) can use it too
+const HERE = new URL("./", import.meta.url).href;
 const CACHE = "fitmate-assets-v1"; // change the name if a model or wasm file changes
 const PINNED = "Abdohmmad/fitmate@4d38708/demo/";
 const CDN = "https://cdn.jsdelivr.net/gh/" + PINNED;
@@ -21,7 +23,7 @@ export const SIZES = {
 
 export async function bigFile(path, onProgress) {
   const size = SIZES[path];
-  const key = new URL(path, location.href).href;
+  const key = new URL(path, HERE).href;
   const cache = await globalThis.caches?.open(CACHE).catch(() => null);
   const hit = await cache?.match(key);
   if (hit) {
@@ -31,7 +33,7 @@ export async function bigFile(path, onProgress) {
   let lastError;
   for (const source of SOURCES) {
     try {
-      const bytes = await download(new URL(source.base + path, location.href), size, source.minSpeed, onProgress);
+      const bytes = await download(new URL(source.base + path, HERE), size, source.minSpeed, onProgress);
       cache?.put(key, new Response(bytes)).catch(() => {}); // a full disk only costs the next visit
       return bytes;
     } catch (e) {
