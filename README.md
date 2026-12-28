@@ -10,6 +10,9 @@ AI gym coach (PWA). Graduation project, EELU.
 | `diagrams/` | Requirements, diagrams and database schema |
 | `docs/` | Project documentation (Word, PDF) and presentation (PowerPoint, PDF) |
 
+## Design
+[FitMate on Figma](https://www.figma.com/design/uXEZxxNUobBzNhTs0Fn90r/FitMate---Graduation-Project--Complete-?node-id=0-1)
+
 ## Run the demo
 ```
 python serve.py
