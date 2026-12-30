@@ -8,6 +8,7 @@ AI gym coach (PWA). Graduation project, EELU.
 | `training/` | Model training and tests |
 | `data/`, `models_src/` | Training data and features |
 | `diagrams/` | Requirements, diagrams and database schema. Files ending in `_v2` are the newer versions |
+| `documentation/` | Midyear documentation. **Not finished yet** |
 
 ## Run the demo
 ```
