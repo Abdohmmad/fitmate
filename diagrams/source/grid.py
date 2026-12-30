@@ -71,7 +71,7 @@ def flow_workout():
 def flow_form():
     l, c, r, X = 125, 480, 830, 990
     N = dict(a=(c,0,"term","Start"),b=(c,1,"io","Ask for camera\npermission"),d=(c,2,"dec","Allowed?"),e=(l,2,"io","Show how to allow\nthe camera"),f=(c,3,"io","Read next\ncamera frame"),g=(c,4,"proc","Detect body landmarks"),h=(c,5,"dec","Hips, knees and\nankles visible?"),i=(r,5,"io","Show: move back"),
-      j=(c,6,"proc","Calculate joint angles\nand update the rep"),k=(c,7,"dec","Rep finished?"),m=(r,7,"io","Show live hint"),n=(c,8,"proc","Check knee position\nand depth (BR-4)"),o=(c,9,"dec","Any error?"),p=(r,9,"io","Count as incorrect\nand name the error"),
+      j=(c,6,"proc","Calculate leg fold\nand update the rep"),k=(c,7,"dec","Rep finished?"),m=(r,7,"io","Show live hint"),n=(c,8,"proc","Check knee position\nand depth (BR-4)"),o=(c,9,"dec","Any error?"),p=(r,9,"io","Count as incorrect\nand name the error"),
       q=(c,10,"dec","Facing the\ncamera?"),s=(r,10,"io","Not judged. Show:\nturn to the camera"),t=(c,11,"io","Count as correct\nand show it"),u=(c,12,"dec","Trainee stopped?"),v=(c,13,"proc","Save rep counts\nand errors"),w=(c,14,"io","Show result"),z=(c,15,"term","End"))
     E = [("a","b","","v"),("b","d","","v"),("d","e","No","h"),("d","f","Yes","v"),("f","g","","v"),("g","h","","v"),("h","i","No","h"),("h","j","Yes","v"),("j","k","","v"),("k","m","No","h"),("k","n","Yes","v"),("n","o","","v"),("o","p","Yes","h"),("o","q","No","v"),("q","s","No","h"),("q","t","Yes","v"),("t","u","","v")]
     E += [(x,"u","",("right",X)) for x in "imps"] + [("u","f","No",("left",295)),("u","v","Yes","v"),("v","w","","v"),("w","z","","v"),("e","z","","vh")]
@@ -152,17 +152,25 @@ def sequence(src):
                 need = tw(e[3])+48; have = sum(gap[a:b])
                 if need > have:
                     for k in range(a,b): gap[k] += (need-have)/(b-a)
+    for e in ev:  # a condition has to fit before the next lifeline
+        if e[0] in ("open","else") and n > 1: gap[0] = max(gap[0], tw(e[-1])+50)
     x = [90]
     for g in gap: x.append(x[-1]+g)
+    acts = [[] for _ in parts]; bw = 6  # activation bars: [top, bottom, has sent something, has returned]
     W = int(x[-1]+100); y = 84; stack = []; body = Svg(1,1); num = 0; under = Svg(1,1)
     for e in ev:
         if e[0] == "msg":
             num += 1; a, b = ix[e[1]], ix[e[2]]; y += 42
             for f in stack: f["lo"] = min(f["lo"],a,b); f["hi"] = max(f["hi"],a,b); f["self"] = max(f["self"], x[a]+tw(e[3])+60 if a == b else 0)
             if a == b:
-                body.path([(x[a],y-8),(x[a]+34,y-8),(x[a]+34,y+12),(x[a]+2,y+12)]); body.text(x[a]+42,y+2,e[3],13.5,"start",bg=True); num_y = y-8; y += 12
+                body.path([(x[a],y-8),(x[a]+34,y-8),(x[a]+34,y+12),(x[a]+bw+1,y+12)]); body.text(x[a]+42,y+2,e[3],13.5,"start",bg=True); num_y = y-8; y += 12
             else:
-                g = 1 if b > a else -1; body.path([(x[a],y),(x[b]-g*1,y)],dash=e[4]); body.text((x[a]+x[b])/2+g*6,y-12,e[3],13.5,bg=True); num_y = y
+                g = 1 if b > a else -1; body.path([(x[a],y),(x[b]-g*(bw+1),y)],dash=e[4]); body.text((x[a]+x[b])/2+g*6,y-12,e[3],13.5,bg=True); num_y = y
+            A, B = acts[a], acts[b]
+            if a != b and not e[4] and (not B or B[-1][3] or not B[-1][2]): B.append([y,y,False,False])  # a new call starts a new bar
+            for q in (A, B):
+                if q: q[-1][1] = y
+            if A: A[-1][2] = True; A[-1][3] = a != b and e[4]
             body.top.append(f"<circle cx='{x[a]}' cy='{num_y}' r='10' fill='{ACC}'/>"); body.top.append(f"<text x='{x[a]}' y='{num_y}' font-size='11' fill='#fff' font-weight='bold' text-anchor='middle' dominant-baseline='central'>{num}</text>")
         elif e[0] == "note":
             y += 16; a, b = ix[e[1]], ix[e[2]]; body.top.append(f"<rect x='{x[a]-30}' y='{y}' width='{x[b]-x[a]+60}' height='28' fill='#fff7e8' stroke='#a16207'/>"); body.top.append(f"<text x='{(x[a]+x[b])/2}' y='{y+14}' font-size='13' text-anchor='middle' dominant-baseline='central' fill='{INK}'>{e[3]}</text>"); y += 30
@@ -172,12 +180,13 @@ def sequence(src):
             f = stack.pop(); y += 20; ins = 24-7*f["d"]; x0 = x[f["lo"]]-ins; x1 = max(x[f["hi"]]+ins, f["self"], x0+tw(f["c"])+80)
             under.add(f"<rect x='{x0}' y='{f['y']}' width='{x1-x0}' height='{y-f['y']}' fill='none' stroke='#64748b' stroke-width='1.3'/>")
             body.top.append(f"<path d='M{x0},{f['y']} h46 v14 l-8,8 h-38 z' fill='#e2e8f0' stroke='#64748b'/><text x='{x0+21}' y='{f['y']+11}' font-size='12.5' font-weight='bold' text-anchor='middle' dominant-baseline='central' fill='{INK}'>{f['k']}</text>")
-            body.text(x0+56,f["y"]+12,f"[{f['c']}]",13,"start",bg=True)
-            for ey, c in f["el"]: under.add(f"<path d='M{x0},{ey} H{x1}' stroke='#64748b' stroke-dasharray='6 4'/>"); body.text(x0+56,ey+13,f"[{c}]",13,"start",bg=True)
+            body.text(x0+56,f["y"]+12,f"[{f['c']}]",13,"start")
+            for ey, c in f["el"]: under.add(f"<path d='M{x0},{ey} H{x1}' stroke='#64748b' stroke-dasharray='6 4'/>"); body.text(x0+56,ey+13,f"[{c}]",13,"start")
             W = max(W, int(x1+20)); y += 4
     H = int(y+44); s = Svg(W,H)
     for i,(k,t,kind) in enumerate(parts):
         s.add(f"<path d='M{x[i]},72 V{H-14}' stroke='#94a3b8' stroke-width='1.5' stroke-dasharray='5 4'/>")
+        for top, bot, *_ in ([(100, H-24)] if kind == "actor" else acts[i]): s.rect(x[i]-bw, top-4, 2*bw, max(bot-top,14)+8, "#cfe0f5", ACC, 0, 1.2)
         if kind == "actor": s.add(f"<g fill='#fff' stroke='{INK}' stroke-width='1.8'><circle cx='{x[i]}' cy='16' r='8'/><path fill='none' d='M{x[i]},24 V42 M{x[i]-14},31 H{x[i]+14} M{x[i]},42 L{x[i]-10},55 M{x[i]},42 L{x[i]+10},55'/></g>"); s.text(x[i],65,t,14,weight="bold")
         else: w = max(66, tw(t)/2+14); s.rect(x[i]-w,24,2*w,46,FILL,ACC,4,1.6); s.text(x[i],47,t,14,weight="bold")
     s.b += under.b + body.b; s.top = body.top; return s.out()

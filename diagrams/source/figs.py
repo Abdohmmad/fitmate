@@ -9,34 +9,38 @@ M["erd_training"] = schema.erd(["users","split_days","workout_sessions","workout
 # ---------------- classes
 M["class_domain"] = """classDiagram
  direction TB
- class User { -int userId\n +String fullName\n +String email\n -String passwordHash\n +Role role\n +DateTime createdAt }
- class Profile { +Goal goal\n +Level experienceLevel\n +int daysPerWeek\n +Equipment equipment\n +Decimal heightCm\n +Decimal weightKg\n +String language\n +String weightUnit\n +String theme\n +Personality coachPersonality\n +bool onboardingCompleted }
- class Injury { +String severity\n +String note\n +DateTime reportedAt\n +DateTime resolvedAt\n +isActive() bool }
+ class User { <<abstract>>\n -int userId\n +String fullName\n +String email\n -String passwordHash\n +Role role\n +DateTime createdAt\n +checkPassword(password) bool\n +setPassword(newPassword) }
+ class Trainee { +activeInjuries() Injury[]\n +activeSplit() WorkoutSplit }
+ class Admin { +createExercise(data) Exercise }
+ class Profile { +Goal goal\n +Level experienceLevel\n +int daysPerWeek\n +Equipment equipment\n +Decimal heightCm\n +Decimal weightKg\n +String language\n +String weightUnit\n +String theme\n +Personality coachPersonality\n +bool onboardingCompleted\n +isComplete() bool }
+ class Injury { +String severity\n +String note\n +DateTime reportedAt\n +DateTime resolvedAt\n +isActive() bool\n +resolve() }
  class RecoveryLog { +Date logDate\n +Decimal sleepHours\n +int waterMl\n +int streakDays\n +int score }
- class ChatMessage { +String sender\n +String content\n +DateTime sentAt }
+ class ChatMessage { +String sender\n +String content\n +DateTime sentAt\n +isFromCoach() bool }
  class CoachMemory { +String fact\n +DateTime createdAt }
- class Meal { +String mealType\n +String source\n +String photoUrl\n +DateTime eatenAt\n +totalCalories() Decimal }
- class MealItem { +String foodName\n +Decimal quantityG\n +Decimal calories\n +Decimal proteinG\n +Decimal carbsG\n +Decimal fatG }
+ class Meal { +String mealType\n +String source\n +String photoUrl\n +DateTime eatenAt\n +totalCalories() Decimal\n +addItem(item) }
+ class MealItem { +String foodName\n +Decimal quantityG\n +Decimal calories\n +Decimal proteinG\n +Decimal carbsG\n +Decimal fatG\n +changeQuantity(grams) }
  class Joint { +String nameEn\n +String nameAr }
+ User <|-- Trainee
+ User <|-- Admin
  User "1" *-- "1" Profile
- User "1" *-- "0..*" Injury
- User "1" *-- "0..*" RecoveryLog
- User "1" *-- "0..*" ChatMessage
- User "1" *-- "0..*" CoachMemory
- User "1" *-- "0..*" Meal
+ Trainee "1" *-- "0..*" Injury
+ Trainee "1" *-- "0..*" RecoveryLog
+ Trainee "1" *-- "0..*" ChatMessage
+ Trainee "1" *-- "0..*" CoachMemory
+ Trainee "1" *-- "0..*" Meal
  Meal "1" *-- "1..*" MealItem
  Injury "0..*" --> "1" Joint
  CoachMemory "0..*" --> "0..1" ChatMessage : source"""
 M["class_plan"] = """classDiagram
  direction TB
- class User { -int userId\n +String fullName }
+ class Trainee { -int userId\n +String fullName }
  class WorkoutSplit { +String name\n +String source\n +SplitStatus status\n +DateTime createdAt\n +activate()\n +archive() }
  class SplitDay { +int dayNumber\n +String name }
- class SplitExercise { +int position\n +int targetSets\n +int minReps\n +int maxReps\n +int restSeconds }
- class Exercise { +String nameEn\n +String nameAr\n +String descriptionEn\n +String descriptionAr\n +Equipment equipment\n +Level difficulty\n +String mediaUrl\n +bool supportsFormCheck\n +bool isActive }
+ class SplitExercise { +int position\n +int targetSets\n +int minReps\n +int maxReps\n +int restSeconds\n +isValid() bool }
+ class Exercise { +String nameEn\n +String nameAr\n +String descriptionEn\n +String descriptionAr\n +Equipment equipment\n +Level difficulty\n +String mediaUrl\n +bool supportsFormCheck\n +bool isActive\n +loadsJoint(joint) bool\n +deactivate() }
  class MuscleGroup { +String nameEn\n +String nameAr }
  class Joint { +String nameEn\n +String nameAr }
- User "1" *-- "0..*" WorkoutSplit
+ Trainee "1" *-- "0..*" WorkoutSplit
  WorkoutSplit "1" *-- "0..7" SplitDay
  SplitDay "1" *-- "0..*" SplitExercise
  SplitExercise "0..*" --> "1" Exercise
@@ -44,15 +48,15 @@ M["class_plan"] = """classDiagram
  Exercise "0..*" --> "0..*" Joint : loads"""
 M["class_session"] = """classDiagram
  direction TB
- class User { -int userId\n +String fullName }
+ class Trainee { -int userId\n +String fullName }
  class SplitDay { +int dayNumber\n +String name }
  class WorkoutSession { +SessionStatus status\n +DateTime startedAt\n +DateTime finishedAt\n +totalVolume() Decimal\n +finish()\n +discard() }
  class WorkoutSet { +int setNumber\n +Decimal weightKg\n +int reps\n +bool isPr\n +DateTime loggedAt\n +volume() Decimal }
  class Exercise { +String nameEn\n +bool supportsFormCheck }
  class FormCheck { +int totalReps\n +int correctReps\n +DateTime createdAt\n +accuracy() Decimal }
  class FormCheckError { +String errorCode\n +int repCount }
- User "1" *-- "0..*" WorkoutSession
- User "1" *-- "0..*" FormCheck
+ Trainee "1" *-- "0..*" WorkoutSession
+ Trainee "1" *-- "0..*" FormCheck
  WorkoutSession "0..*" --> "0..1" SplitDay
  WorkoutSession "1" *-- "0..*" WorkoutSet
  WorkoutSet "0..*" --> "1" Exercise
@@ -73,7 +77,7 @@ M["class_services_ai"] = """classDiagram
  CoachService ..> PlanService"""
 M["class_services"] = """classDiagram
  direction LR
- class AuthService { +register(name, email, password) User\n +login(email, password) Token }
+ class AuthService { +register(name, email, password) User\n +login(email, password) Token\n +changePassword(userId, oldPassword, newPassword) }
  class ProfileService { +updateProfile(userId, changes)\n +deleteAccount(userId) }
  class ExerciseService { +search(filters) Exercise[]\n +saveExercise(data)\n +deactivate(exerciseId) }
  class WorkoutService { +startSession(userId, splitDayId) WorkoutSession\n +logSet(sessionId, exerciseId, weight, reps) WorkoutSet\n +updateSet(setId, weight, reps)\n +deleteSet(setId)\n +finishSession(sessionId)\n +discardSession(sessionId)\n -isPersonalRecord(set) bool }
@@ -92,9 +96,64 @@ M["class_form"] = """classDiagram
  FormCheckView --> RepJudge
  RepJudge --> SqModel"""
 # ---------------- sequences
+M["seq_register"] = """sequenceDiagram
+ autonumber
+ actor G as Guest
+ participant W as FitMate PWA
+ participant A as AuthService
+ participant D as Database
+ G->>W: Enter name, email and password
+ W->>A: register(name, email, password)
+ A->>A: Check the data
+ A->>D: Find user by email
+ D-->>A: User or nothing
+ alt Data valid and email not used
+  A->>A: Hash the password
+  A->>D: Insert user and empty profile
+  D-->>A: Saved
+  A-->>W: Account created
+  W-->>G: Open the login screen
+ else Data invalid or email used
+  A-->>W: Error with the reason
+  W-->>G: Show the problem
+ end"""
+M["seq_admin"] = """sequenceDiagram
+ autonumber
+ actor A as Admin
+ participant W as FitMate PWA
+ participant E as ExerciseService
+ participant D as Database
+ A->>W: Open library management
+ W->>E: search(filters)
+ E->>D: Read exercises
+ D-->>E: Exercises
+ E-->>W: Exercise list
+ W-->>A: Show the list
+ alt Add or edit
+  A->>W: Enter exercise, muscles and joints
+  W->>E: saveExercise(data)
+  E->>D: Find exercise by English name
+  D-->>E: Exercise or nothing
+  alt Name not used by another exercise
+   E->>D: Insert or update exercise
+   D-->>E: Saved
+   E-->>W: Saved exercise
+   W-->>A: Show the updated list
+  else Name already used
+   E-->>W: Error with the reason
+   W-->>A: Show the problem
+  end
+ else Deactivate
+  A->>W: Choose Deactivate
+  W->>E: deactivate(exerciseId)
+  E->>D: Set is_active to 0
+  D-->>E: Saved
+  E-->>W: Exercise is inactive
+  W-->>A: Show the updated list
+ end"""
 M["seq_login"] = """sequenceDiagram
  autonumber
- actor T as Trainee
+ actor T as Guest
  participant W as FitMate PWA
  participant A as AuthService
  participant D as Database
@@ -194,7 +253,7 @@ M["seq_form"] = """sequenceDiagram
    Q-->>R: Probability of correct form
   end
   R-->>V: Live hint, or the result of a finished rep
-  V-->>T: Show feedback and rep count
+  V-->>T: Show and speak feedback, show rep count
  end
  T->>V: Stop
  V->>S: saveResult(userId, result)
@@ -243,15 +302,14 @@ M["seq_chat"] = """sequenceDiagram
  C->>D: Read profile, facts, recent messages, sessions, meals, recovery
  D-->>C: Data
  C->>L: complete(prompt)
+ L-->>C: Reply and new facts, or error
  alt Reply received
-  L-->>C: Reply and new facts
   C->>D: Save coach message
   C->>C: saveFacts(userId, facts)
   C->>D: Insert new facts
   C-->>W: Coach reply
   W-->>T: Show reply
  else Error or timeout
-  L-->>C: Error
   C-->>W: Coach not available
   W-->>T: Ask to try again
  end"""
@@ -279,10 +337,10 @@ M["state_rep"] = """stateDiagram-v2
  state "Not judged" as U
  state check <<choice>>
  [*] --> S
- S --> R : knee angle below 145°
- R --> S : body lost, or over 15 s
- R --> F : knee angle above 153°
- F --> S : dip too small or too short
+ S --> R : both legs fold below the standing line
+ R --> S : body lost, foot lifted, or over 10 s
+ R --> F : both legs straight again
+ F --> S : too shallow or too short to count
  F --> check : real rep
  check --> I : knees in or not deep enough
  check --> C : no error, facing camera

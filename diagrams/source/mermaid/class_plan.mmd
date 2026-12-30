@@ -1,6 +1,6 @@
 classDiagram
  direction TB
- class User { -int userId
+ class Trainee { -int userId
  +String fullName }
  class WorkoutSplit { +String name
  +String source
@@ -14,7 +14,8 @@ classDiagram
  +int targetSets
  +int minReps
  +int maxReps
- +int restSeconds }
+ +int restSeconds
+ +isValid() bool }
  class Exercise { +String nameEn
  +String nameAr
  +String descriptionEn
@@ -23,12 +24,14 @@ classDiagram
  +Level difficulty
  +String mediaUrl
  +bool supportsFormCheck
- +bool isActive }
+ +bool isActive
+ +loadsJoint(joint) bool
+ +deactivate() }
  class MuscleGroup { +String nameEn
  +String nameAr }
  class Joint { +String nameEn
  +String nameAr }
- User "1" *-- "0..*" WorkoutSplit
+ Trainee "1" *-- "0..*" WorkoutSplit
  WorkoutSplit "1" *-- "0..7" SplitDay
  SplitDay "1" *-- "0..*" SplitExercise
  SplitExercise "0..*" --> "1" Exercise

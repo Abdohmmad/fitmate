@@ -1,11 +1,17 @@
 classDiagram
  direction TB
- class User { -int userId
+ class User { <<abstract>>
+ -int userId
  +String fullName
  +String email
  -String passwordHash
  +Role role
- +DateTime createdAt }
+ +DateTime createdAt
+ +checkPassword(password) bool
+ +setPassword(newPassword) }
+ class Trainee { +activeInjuries() Injury[]
+ +activeSplit() WorkoutSplit }
+ class Admin { +createExercise(data) Exercise }
  class Profile { +Goal goal
  +Level experienceLevel
  +int daysPerWeek
@@ -16,12 +22,14 @@ classDiagram
  +String weightUnit
  +String theme
  +Personality coachPersonality
- +bool onboardingCompleted }
+ +bool onboardingCompleted
+ +isComplete() bool }
  class Injury { +String severity
  +String note
  +DateTime reportedAt
  +DateTime resolvedAt
- +isActive() bool }
+ +isActive() bool
+ +resolve() }
  class RecoveryLog { +Date logDate
  +Decimal sleepHours
  +int waterMl
@@ -29,28 +37,33 @@ classDiagram
  +int score }
  class ChatMessage { +String sender
  +String content
- +DateTime sentAt }
+ +DateTime sentAt
+ +isFromCoach() bool }
  class CoachMemory { +String fact
  +DateTime createdAt }
  class Meal { +String mealType
  +String source
  +String photoUrl
  +DateTime eatenAt
- +totalCalories() Decimal }
+ +totalCalories() Decimal
+ +addItem(item) }
  class MealItem { +String foodName
  +Decimal quantityG
  +Decimal calories
  +Decimal proteinG
  +Decimal carbsG
- +Decimal fatG }
+ +Decimal fatG
+ +changeQuantity(grams) }
  class Joint { +String nameEn
  +String nameAr }
+ User <|-- Trainee
+ User <|-- Admin
  User "1" *-- "1" Profile
- User "1" *-- "0..*" Injury
- User "1" *-- "0..*" RecoveryLog
- User "1" *-- "0..*" ChatMessage
- User "1" *-- "0..*" CoachMemory
- User "1" *-- "0..*" Meal
+ Trainee "1" *-- "0..*" Injury
+ Trainee "1" *-- "0..*" RecoveryLog
+ Trainee "1" *-- "0..*" ChatMessage
+ Trainee "1" *-- "0..*" CoachMemory
+ Trainee "1" *-- "0..*" Meal
  Meal "1" *-- "1..*" MealItem
  Injury "0..*" --> "1" Joint
  CoachMemory "0..*" --> "0..1" ChatMessage : source

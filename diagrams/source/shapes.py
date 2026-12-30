@@ -23,24 +23,25 @@ class Svg:
     def out(s):
         return (f"<svg xmlns='http://www.w3.org/2000/svg' width='{s.w}' height='{s.h}' viewBox='0 0 {s.w} {s.h}' {FONT}><defs>"
           f"<marker id='arrow' viewBox='0 0 10 10' refX='9.5' refY='5' markerWidth='8' markerHeight='8' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='{LINE}'/></marker>"
+          f"<marker id='gen' viewBox='0 0 14 14' refX='13' refY='7' markerWidth='12' markerHeight='12' orient='auto'><path d='M1,1 L13,7 L1,13 z' fill='#fff' stroke='{LINE}' stroke-width='1.5'/></marker>"
           f"<marker id='open' viewBox='0 0 12 12' refX='11' refY='6' markerWidth='10' markerHeight='10' orient='auto'><path d='M1,1 L11,6 L1,11' fill='none' stroke='{LINE}' stroke-width='1.6'/></marker>"
           f"</defs><rect width='100%' height='100%' fill='#fff'/>{''.join(s.b)}{''.join(s.top)}</svg>")
 
 UC = {1:"Register",2:"Log in",3:"Browse exercise library",4:"Manage profile and settings",5:"Complete onboarding chat",6:"Generate workout plan",
  7:"Manage workout split",8:"Run workout session",9:"Log set",10:"Check exercise form",11:"Chat with AI coach",12:"Log meal",13:"Log recovery and pain",
- 14:"View progress",15:"Manage exercise library",16:"Analyze food photo"}
+ 14:"View progress",15:"Manage exercise library",16:"Analyze food photo",17:"Change password"}
 GUEST, TRAINEE, ADMIN, LLM = [1,2,3], [3,4,5,6,7,8,10,11,12,13,14], [15], [5,6,11,16]
 
 def use_case():
-    s = Svg(1240, 1130); order = [1,2,3,4,5,6,7,8,10,11,12,13,14,15]
+    s = Svg(1240, 1310); order = [1,2,3,4,5,6,7,8,10,11,12,13,14,17]
     rx, ry, cx, cx2 = 135, 25, 470, 830
     pos = {u:(cx, 105 + i*73) for i, u in enumerate(order)}
-    pos[9] = (cx2-45, pos[8][1]); pos[16] = (cx2, pos[12][1])
-    s.rect(290, 20, 720, 1090, "#fff", ACC, 0, 2); s.text(650, 45, "FitMate", 20, weight="bold", fill=ACC)
-    A = {"Guest":(110,178), "Trainee":(110,625), "Admin":(110,1054), "LLM API":(1140, pos[8][1]-40)}
+    pos[15] = (cx, 1215); pos[9] = (cx2-45, pos[8][1]); pos[16] = (cx2, pos[12][1])
+    s.rect(290, 20, 720, 1270, "#fff", ACC, 0, 2); s.text(650, 45, "FitMate", 20, weight="bold", fill=ACC)
+    A = {"Guest":(110,178), "Trainee":(110,625), "Registered user":(110,1054), "Admin":(110,1215), "LLM API":(1140, pos[8][1]-40)}
     def edge_x(u, tx):  # point on ellipse toward the actor
         x, y = pos[u]; w = 90 if u == 9 else rx; return x + (w if tx > x else -w), y
-    for name, us in (("Guest",GUEST),("Trainee",TRAINEE),("Admin",ADMIN),("LLM API",LLM)):
+    for name, us in (("Guest",GUEST),("Trainee",TRAINEE),("Registered user",[17]),("Admin",ADMIN),("LLM API",LLM)):
         ax, ay = A[name]
         for u in us:
             x, y = edge_x(u, ax); s.path([(ax + (26 if ax < x else -58), ay), (x, y)], end=None)
@@ -54,6 +55,7 @@ def use_case():
         else:
             sg = 1 if y2 > y1 else -1; s.path([(x1,y1+sg*ry),(x2,y2-sg*ry)], "open", True); s.text(x1+8, (y1+y2)/2, lab, 12, "start")
     rel(5,6,"«include»",False); rel(8,9,"«include»",True); rel(10,8,"«extend»",False); rel(16,12,"«extend»",True)
+    s.path([(110,A["Trainee"][1]+62),(110,A["Registered user"][1]-46)], "gen"); s.path([(110,A["Admin"][1]-46),(110,A["Registered user"][1]+60)], "gen")
     for name,(x,y) in A.items():
         if name == "LLM API":
             s.rect(x-58,y-30,116,60,"#fff",INK); s.text(x,y-10,"«system»",12); s.text(x,y+9,"LLM API",15,weight="bold")

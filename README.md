@@ -7,7 +7,7 @@ AI gym coach (PWA). Graduation project, EELU.
 | `demo/` | Squat form check that runs in the browser |
 | `training/` | Model training and tests |
 | `data/`, `models_src/` | Training data and features |
-| `diagrams/` | Requirements, diagrams and database schema |
+| `diagrams/` | Requirements, diagrams and database schema. Files ending in `_v2` are the newer versions |
 
 ## Run the demo
 ```

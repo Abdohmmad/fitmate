@@ -1,7 +1,8 @@
 classDiagram
  direction LR
  class AuthService { +register(name, email, password) User
- +login(email, password) Token }
+ +login(email, password) Token
+ +changePassword(userId, oldPassword, newPassword) }
  class ProfileService { +updateProfile(userId, changes)
  +deleteAccount(userId) }
  class ExerciseService { +search(filters) Exercise[]

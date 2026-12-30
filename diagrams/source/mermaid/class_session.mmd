@@ -1,6 +1,6 @@
 classDiagram
  direction TB
- class User { -int userId
+ class Trainee { -int userId
  +String fullName }
  class SplitDay { +int dayNumber
  +String name }
@@ -24,8 +24,8 @@ classDiagram
  +accuracy() Decimal }
  class FormCheckError { +String errorCode
  +int repCount }
- User "1" *-- "0..*" WorkoutSession
- User "1" *-- "0..*" FormCheck
+ Trainee "1" *-- "0..*" WorkoutSession
+ Trainee "1" *-- "0..*" FormCheck
  WorkoutSession "0..*" --> "0..1" SplitDay
  WorkoutSession "1" *-- "0..*" WorkoutSet
  WorkoutSet "0..*" --> "1" Exercise
