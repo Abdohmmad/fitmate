@@ -6,13 +6,14 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
+ON_RENDER = "1" if os.getenv("RENDER") else "0"  # Render sets this itself, so a site there needs fewer settings
 
 
 def database_url():
     # a host's page often copies the whole command: psql 'postgresql://...'
     url = os.getenv("DATABASE_URL", "").strip().removeprefix("psql").strip(" '\"")
     if not url:
-        if os.getenv("RENDER"):
+        if ON_RENDER == "1":
             raise SystemExit("DATABASE_URL is empty. Render deletes files at every restart, so FitMate needs a PostgreSQL address there.")
         folder = ROOT / "instance"
         folder.mkdir(exist_ok=True)
@@ -34,8 +35,8 @@ class Config:
         self.SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
         if "-pooler." in self.SQLALCHEMY_DATABASE_URI:  # a pooled address gives each query another connection, so prepared statements would get lost
             self.SQLALCHEMY_ENGINE_OPTIONS["connect_args"] = {"prepare_threshold": None}
-        self.SECURE_COOKIES = env("SECURE_COOKIES", "0") == "1"   # set to 1 when the site runs on https
-        self.TRUST_PROXY = int(env("TRUST_PROXY") or 0)           # how many proxies stand in front: 1 behind nginx, more behind some hosts
+        self.SECURE_COOKIES = (env("SECURE_COOKIES") or ON_RENDER) == "1"   # set to 1 when the site runs on https
+        self.TRUST_PROXY = int(env("TRUST_PROXY") or ON_RENDER)           # how many proxies stand in front: 1 behind nginx, more behind some hosts
         self.GEMINI_API_KEY = env("GEMINI_API_KEY", "").strip()
         # the first model answers. The next ones take over when it is busy
         self.GEMINI_MODELS = [m.strip() for m in (env("GEMINI_MODELS") or "gemini-flash-lite-latest,gemini-3.1-flash-lite,gemini-flash-latest").split(",") if m.strip()]

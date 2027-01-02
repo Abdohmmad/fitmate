@@ -67,8 +67,10 @@ GitHub Pages مش هينفع، لأنه بيعرض ملفات بس ومش بيش
 - أول أدمن: `ADMIN_EMAIL` و`ADMIN_PASSWORD`، وامسح كلمة السر من الإعدادات بعد أول تشغيل.
 - **مجاني على Render وNeon:**
   1. في [Neon](https://console.neon.tech) اعمل مشروع في منطقة Frankfurt، ودوس **Connect** وانسخ العنوان.
-  2. في [Render](https://dashboard.render.com) اختار **New ‹ Blueprint**، واختار الريبو والفرع، واكتب `v2/render.yaml` في خانة **Blueprint Path**.
-  3. Render هيسألك عن `DATABASE_URL` (عنوان Neon) و`GEMINI_API_KEY` وإيميل وكلمة سر الأدمن. املاهم ودوس **Deploy Blueprint**.
+  2. في [Render](https://dashboard.render.com) اختار **New ‹ Web Service**، واختار الريبو والفرع.
+  3. **Root Directory:** `v2`. **Language:** Python 3. **Build Command:** `pip install -r requirements.txt`. **Start Command:** `python run.py`. المنطقة Frankfurt والخطة **Free**.
+  4. في Environment Variables ضيف `DATABASE_URL` (عنوان Neon) و`GEMINI_API_KEY` و`ADMIN_EMAIL` و`ADMIN_PASSWORD`، ودوس **Deploy**.
+  - طريقة Blueprint بملف `v2/render.yaml` أسرع، بس Render بيطلب فيها كارت بنكي.
   - السيرفر المجاني بينام بعد 15 دقيقة من غير زوار، وأول فتحة بعدها بتاخد حوالي دقيقة.
 - Render المجاني بيقفل منافذ الإيميل (`SMTP`)، فكود "نسيت كلمة السر" بيتعمل من صفحة الأدمن.
 - متستخدمش SQLite على Render المجاني: الملفات بتتمسح مع كل إعادة تشغيل.
