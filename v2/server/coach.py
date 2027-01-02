@@ -16,6 +16,12 @@ from .planner import CATALOG, allowed, check_plan, rules_plan
 
 bp = Blueprint("coach", __name__, url_prefix="/api")
 PAIN = re.compile(r"\b(pain|hurt\w*|injur\w*|ache\w*|sore|sprain\w*|torn|swollen|dizz\w*)\b|وجع|بيوجع|واجع|توجع|ألم|الم |مؤلم|إصاب|اصاب|مصاب|تمزق|التواء|ورم|دوخ|خشون", re.I)
+# Signs that need help now. The answer is fixed: it is never left to the AI
+URGENT = re.compile(r"chest (?:pain|hurt|tight|ache|pressure)|(?:pain|hurt\w*|tight\w*|pressure) (?:in|on|around) (?:my |the )?(?:chest|heart)|faint(?:ed|ing)?\b|passed out|black(?:ed|ing)? out|(?:can ?not|can't|cant|hard to|trouble|difficulty) breath"
+                    r"|(?:(?:وجع|واجع|ألم|نغز)\w*|\bالم)\s+(?:\w+\s+){0,2}(?:ال|لل)?(?:صدر|قلب)|(?:صدر|قلب)\w*\s+(?:\w+\s+)?(?:بيوجع|واجع|بتوجع|بينغز)|[أاإ]غم[ىي]|اغما|إغما|فقدت الوعي|ضيق (?:في )?(?:ال)?(?:نفس|تنفس)|نفسي (?:ضيق|مقطوع)|مش (?:قادر|قادرة|عارف|عارفة) (?:[أا]تنفس|[أا]خد نفسي)", re.I)
+MUSCLE = re.compile(r"muscle|sore|عضل", re.I)  # a chest that is sore from training is a question for the coach
+URGENT_REPLY = dict(ar="وقف التمرين حالًا واقعد. وجع الصدر أو الإغماء أو صعوبة التنفس محتاجين مساعدة طبية دلوقتي: كلم الإسعاف (123 في مصر) أو روح أقرب طوارئ مع حد، ومتسوقش بنفسك. لو في حد جنبك قوله فورًا.",
+                    en="Stop now and sit down. Chest pain, fainting or trouble breathing need medical help right away: call an ambulance (123 in Egypt) or go to the nearest emergency room with someone. Do not drive yourself. Tell a person near you now.")
 ACTIONS = ("none", "start_workout", "my_plan", "new_plan", "camera", "log_meal", "meal_ideas", "recovery", "report_pain", "progress")
 STR, INT, NUM = {"type": "STRING"}, {"type": "INTEGER"}, {"type": "NUMBER"}
 
@@ -161,8 +167,9 @@ def chat():
     lines, known = facts(day, lang)
     history = db.session.scalars(select(ChatMessage).filter_by(user_id=g.user.id).order_by(ChatMessage.id.desc()).limit(12)).all()[::-1]
     pain, by_ai, learned = bool(PAIN.search(text)), False, []
+    urgent = bool(URGENT.search(text)) and not MUSCLE.search(text)
     try:
-        if not ai().on:
+        if urgent or not ai().on:
             raise AiError("no key")
         count_use(day)
         talk = [(m.sender, m.content) for m in history]
@@ -178,11 +185,11 @@ def chat():
     except AiError as e:
         if str(e) != "no key":
             current_app.logger.warning("Coach used the rules: %s", e)
-        reply, action = rules_reply(text, known, lang)
+        reply, action = (URGENT_REPLY[lang], "none") if urgent else rules_reply(text, known, lang)
     old = {f.lower() for f in db.session.scalars(select(CoachMemory.fact).filter_by(user_id=g.user.id))}
     learned = [f for f in learned if f.lower() not in old]
     mine = ChatMessage(user_id=g.user.id, sender="me", content=text, sent_at=now())
-    theirs = ChatMessage(user_id=g.user.id, sender="coach", content=reply, action=None if action == "none" else action, about_pain=pain or bool(PAIN.search(reply)), by_ai=by_ai, sent_at=now())
+    theirs = ChatMessage(user_id=g.user.id, sender="coach", content=reply, action=None if action == "none" else action, about_pain=pain or urgent or action == "report_pain", by_ai=by_ai, sent_at=now())
     db.session.add(mine)
     db.session.flush()
     db.session.add_all([theirs] + [CoachMemory(user_id=g.user.id, fact=f) for f in learned])

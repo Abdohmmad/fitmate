@@ -92,7 +92,7 @@ def end_other_sessions(user, keep=None):
 
 @bp.post("/register")
 def register():
-    limiter.check("register", request.remote_addr, 20, 3600)
+    limiter.check("register", request.remote_addr, 100, 3600)  # a class or a gym shares one address
     d = body()
     return start_session(make_user(string(d, "name", 100, required=True), email_of(d), password_of(d), language=choice(d, "language", ("ar", "en"), "ar")))
 
@@ -101,7 +101,7 @@ def register():
 def login():
     d = body()
     email = email_of(d)
-    limiter.check("login-ip", request.remote_addr, 60, 600)
+    limiter.check("login-ip", request.remote_addr, 150, 600)
     limiter.check("login", email, 8, 600)
     password = d.get("password") if isinstance(d.get("password"), str) else ""
     user = db.session.scalar(select(User).where(User.email == email))

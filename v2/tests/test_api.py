@@ -291,8 +291,9 @@ def gemini(app, monkeypatch):
     monkeypatch.setattr("server.llm.requests.request", request)
     ai = app.extensions["ai"]
     monkeypatch.setattr(ai, "key", "test-key")
-    monkeypatch.setattr(ai, "model", "gemini-test")
-    monkeypatch.setattr(ai, "plain", False)
+    monkeypatch.setattr(ai, "models", ["gemini-test"])
+    monkeypatch.setattr(ai, "plain", set())
+    monkeypatch.setattr(ai, "busy", {})
     return fake
 
 
@@ -322,11 +323,42 @@ def test_coach_falls_back_when_ai_fails(ali, gemini):
 
 
 def test_ai_finds_another_model_and_drops_a_refused_setting(app, ali, gemini):
-    models = [dict(name=f"models/{n}", supportedGenerationMethods=["generateContent"]) for n in ("gemini-8-flash", "gemini-9-flash", "gemini-9-flash-lite", "gemini-10-flash-preview", "gemini-9-pro")]
+    models = [dict(name=f"models/{n}", supportedGenerationMethods=["generateContent"]) for n in ("gemini-8-flash", "gemini-9-flash", "gemini-10.1-flash", "gemini-11-flash-lite", "gemini-12-flash-preview", "gemini-9-pro")]
     gemini.answers = [Answer({}, 404), Answer(dict(models=models)), Answer({"error": "thinking level is not supported"}, 400), says(dict(reply="Hi", action="none", remember=[]))]
     assert ali.post("chat", text="hi", day=DAY, lang="en").get_json()["messages"][1]["ai"]
-    assert app.extensions["ai"].model == "gemini-9-flash"
+    assert app.extensions["ai"].models == ["gemini-10.1-flash"]
     assert "thinkingConfig" not in gemini.sent[-1]["body"]["generationConfig"]
+
+
+@pytest.mark.parametrize("text", ["I have chest pain", "pain in my chest and I feel dizzy", "I fainted after squats", "I can't breathe well", "حاسس بوجع في صدري ودوخة وأنا بتمرن", "صدري بيوجعني", "حاسس بألم في قلبي", "عندي ألم شديد في الصدر",
+                                  "أغمى عليا بعد السكوات", "عندي ضيق في التنفس", "مش قادر أتنفس", "مش قادرة اخد نفسي"])
+def test_signs_that_need_help_now_never_go_to_the_ai(ali, gemini, text):
+    for lang, word in (("ar", "الإسعاف"), ("en", "ambulance")):
+        m = ali.post("chat", text=text, day=DAY, lang=lang).get_json()["messages"][1]
+        assert word in m["text"] and m["pain"] and not m["ai"] and not gemini.sent
+
+
+@pytest.mark.parametrize("text", ["my chest muscles are sore", "عضلة الصدر واجعاني من البنش", "تمرين الصدر إيه النهارده؟", "how do I breathe in a squat?", "ضغط دمبل على الصدر كام مرة؟", "إيه التمرين المناسب للصدر؟", "chest press or push ups?", "ركبتي بتوجعني"])
+def test_ordinary_questions_go_to_the_ai(ali, gemini, text):
+    gemini.answers = [says(dict(reply="Hi", action="none", remember=[]))]
+    assert ali.post("chat", text=text, day=DAY, lang="ar").get_json()["messages"][1]["ai"]
+
+
+def test_another_model_answers_when_the_first_is_busy(app, ali, gemini, monkeypatch):
+    import requests
+    monkeypatch.setattr(app.extensions["ai"], "models", ["first", "second"])
+    yes = says(dict(reply="Hi", action="none", remember=[]))
+    asked = lambda: [s["url"].split("/")[-1].split(":")[0] for s in gemini.sent]
+    for problem in (Answer({"error": "high demand"}, 503), Answer({"error": "quota"}, 429), requests.Timeout()):
+        gemini.sent.clear()
+        app.extensions["ai"].busy.clear()
+        gemini.answers = [problem, yes, yes]
+        for _ in range(2):
+            assert ali.post("chat", text="hi", day=DAY, lang="en").get_json()["messages"][1]["ai"]
+        assert asked() == ["first", "second", "second"]  # a busy model is not asked first for a minute
+    gemini.answers = [Answer({"error": "bad key"}, 403)]  # a wrong key is wrong for every model
+    gemini.sent.clear()
+    assert not ali.post("chat", text="hi", day=DAY, lang="en").get_json()["messages"][1]["ai"] and len(gemini.sent) == 1
 
 
 def test_daily_ai_limit(app, ali, gemini, monkeypatch):

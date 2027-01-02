@@ -85,7 +85,7 @@ def check_ai():
         out = ai.json("You are a friendly gym coach. Answer in one short sentence of Egyptian Arabic.", [("me", "أبدأ التمرين بإيه؟")], CHAT)
     except AiError as e:
         sys.exit(f"The AI did not answer: {e}")
-    print(f"The AI works. Model: {ai.model}\n{out.get('reply')}")
+    print(f"The AI works. Models: {', '.join(ai.models)}\n{out.get('reply')}")
 
 
 def main():
@@ -106,7 +106,7 @@ def main():
     ai = app.extensions["ai"]
     problem = ai.key_problem() if ai.on else ""
     print("\n  FitMate v2")
-    print(f"  Coach AI: {f'NOT WORKING, {problem}. Rules are used until it is fixed' if problem else f'Gemini ({ai.model})' if ai.on else 'off, rules only. Put GEMINI_API_KEY in .env to turn it on'}")
+    print(f"  Coach AI: {f'NOT WORKING, {problem}. Rules are used until it is fixed' if problem else f'Gemini ({ai.models[0]})' if ai.on else 'off, rules only. Put GEMINI_API_KEY in .env to turn it on'}")
     if a.phone:
         from werkzeug.serving import make_server
         folder = ROOT / "instance"

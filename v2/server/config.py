@@ -30,9 +30,10 @@ class Config:
         env = os.getenv
         self.SQLALCHEMY_DATABASE_URI = database_url()
         self.SECURE_COOKIES = env("SECURE_COOKIES", "0") == "1"   # set to 1 when the site runs on https
-        self.TRUST_PROXY = env("TRUST_PROXY", "0") == "1"         # set to 1 behind Render, Railway, nginx...
+        self.TRUST_PROXY = int(env("TRUST_PROXY") or 0)           # how many proxies stand in front: 1 behind nginx, more behind some hosts
         self.GEMINI_API_KEY = env("GEMINI_API_KEY", "").strip()
-        self.GEMINI_MODEL = env("GEMINI_MODEL", "gemini-flash-latest").strip()
+        # the first model answers. The next ones take over when it is busy
+        self.GEMINI_MODELS = [m.strip() for m in (env("GEMINI_MODELS") or "gemini-flash-lite-latest,gemini-3.1-flash-lite,gemini-flash-latest").split(",") if m.strip()]
         self.AI_TIMEOUT = 20                                      # NFR-08
         self.AI_DAILY_LIMIT = int(env("AI_DAILY_LIMIT", "80"))    # AI requests per person per day
         self.ADMIN_EMAIL = env("ADMIN_EMAIL", "").strip().lower()

@@ -28,9 +28,9 @@ def create_app(**overrides):
     app.config.update(overrides)
     app.logger.setLevel(logging.INFO)
     if app.config["TRUST_PROXY"]:
-        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=app.config["TRUST_PROXY"], x_proto=1)
     db.init_app(app)
-    app.extensions["ai"] = Gemini(app.config["GEMINI_API_KEY"], app.config["GEMINI_MODEL"], app.config["AI_TIMEOUT"])
+    app.extensions["ai"] = Gemini(app.config["GEMINI_API_KEY"], app.config["GEMINI_MODELS"], app.config["AI_TIMEOUT"])
     for part in (auth, data, coach, admin):
         app.register_blueprint(part.bp)
     with app.app_context():
