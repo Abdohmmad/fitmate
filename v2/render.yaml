@@ -1,0 +1,24 @@
+# Hosting on Render. In the Render dashboard: New > Blueprint, pick this repo and branch,
+# and write v2/render.yaml in "Blueprint Path". Render then asks for the values marked sync: false.
+services:
+  - type: web
+    name: fitmate-v2
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: claude/loving-brahmagupta-kqawg7
+    rootDir: v2
+    healthCheckPath: /api/health
+    envVars:
+      - key: SECURE_COOKIES
+        value: "1"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATABASE_URL # the address of the Neon database
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD # 8 characters or more
+        sync: false

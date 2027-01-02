@@ -65,7 +65,11 @@ GitHub Pages مش هينفع، لأنه بيعرض ملفات بس ومش بيش
 - الإعدادات: `DATABASE_URL`، و`SECURE_COOKIES=1`، و`TRUST_PROXY=1`، و`GEMINI_API_KEY`.
 - لو الاستضافة قدامها أكتر من proxy، خلي `TRUST_PROXY` عددهم، عشان حدود المحاولات تتحسب لكل شخص لوحده.
 - أول أدمن: `ADMIN_EMAIL` و`ADMIN_PASSWORD`، وامسح كلمة السر من الإعدادات بعد أول تشغيل.
-- من غير دومين ولا فلوس: السيرفر على Render (Web Service، نوعه Docker، الخطة Free، المنطقة Frankfurt، الـ Root Directory هو `v2`، والـ Health Check Path هو `/api/health`)، وقاعدة البيانات على Neon (استخدم العنوان المباشر من غير `-pooler`). السيرفر المجاني بينام بعد 15 دقيقة من غير زوار، وأول فتحة بعدها بتاخد حوالي دقيقة.
+- **مجاني على Render وNeon:**
+  1. في [Neon](https://console.neon.tech) اعمل مشروع في منطقة Frankfurt، ودوس **Connect** وانسخ العنوان.
+  2. في [Render](https://dashboard.render.com) اختار **New ‹ Blueprint**، واختار الريبو والفرع، واكتب `v2/render.yaml` في خانة **Blueprint Path**.
+  3. Render هيسألك عن `DATABASE_URL` (عنوان Neon) و`GEMINI_API_KEY` وإيميل وكلمة سر الأدمن. املاهم ودوس **Deploy Blueprint**.
+  - السيرفر المجاني بينام بعد 15 دقيقة من غير زوار، وأول فتحة بعدها بتاخد حوالي دقيقة.
 - Render المجاني بيقفل منافذ الإيميل (`SMTP`)، فكود "نسيت كلمة السر" بيتعمل من صفحة الأدمن.
 - متستخدمش SQLite على Render المجاني: الملفات بتتمسح مع كل إعادة تشغيل.
 - شغّل نسخة واحدة بس من السيرفر، لأن حدود المحاولات محفوظة في الذاكرة.

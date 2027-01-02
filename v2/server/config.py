@@ -9,8 +9,11 @@ load_dotenv(ROOT / ".env")
 
 
 def database_url():
-    url = os.getenv("DATABASE_URL", "").strip()
+    # a host's page often copies the whole command: psql 'postgresql://...'
+    url = os.getenv("DATABASE_URL", "").strip().removeprefix("psql").strip(" '\"")
     if not url:
+        if os.getenv("RENDER"):
+            raise SystemExit("DATABASE_URL is empty. Render deletes files at every restart, so FitMate needs a PostgreSQL address there.")
         folder = ROOT / "instance"
         folder.mkdir(exist_ok=True)
         return f"sqlite:///{(folder / 'fitmate.db').as_posix()}"
@@ -22,13 +25,15 @@ def database_url():
 
 
 class Config:
-    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
     MAX_CONTENT_LENGTH = 4 * 1024 * 1024  # a meal photo is the largest thing the app sends
     SESSION_DAYS = 60
 
     def __init__(self):
         env = os.getenv
         self.SQLALCHEMY_DATABASE_URI = database_url()
+        self.SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+        if "-pooler." in self.SQLALCHEMY_DATABASE_URI:  # a pooled address gives each query another connection, so prepared statements would get lost
+            self.SQLALCHEMY_ENGINE_OPTIONS["connect_args"] = {"prepare_threshold": None}
         self.SECURE_COOKIES = env("SECURE_COOKIES", "0") == "1"   # set to 1 when the site runs on https
         self.TRUST_PROXY = int(env("TRUST_PROXY") or 0)           # how many proxies stand in front: 1 behind nginx, more behind some hosts
         self.GEMINI_API_KEY = env("GEMINI_API_KEY", "").strip()
