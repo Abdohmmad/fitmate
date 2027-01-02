@@ -65,15 +65,16 @@ GitHub Pages مش هينفع، لأنه بيعرض ملفات بس ومش بيش
 - الإعدادات: `DATABASE_URL`، و`SECURE_COOKIES=1`، و`TRUST_PROXY=1`، و`GEMINI_API_KEY`.
 - لو الاستضافة قدامها أكتر من proxy، خلي `TRUST_PROXY` عددهم، عشان حدود المحاولات تتحسب لكل شخص لوحده.
 - أول أدمن: `ADMIN_EMAIL` و`ADMIN_PASSWORD`، وامسح كلمة السر من الإعدادات بعد أول تشغيل.
-- **مجاني على Render وNeon:**
+- **مجاني على Railway وNeon (من غير كارت بنكي):**
   1. في [Neon](https://console.neon.tech) اعمل مشروع في منطقة Frankfurt، ودوس **Connect** وانسخ العنوان.
-  2. في [Render](https://dashboard.render.com) اختار **New ‹ Web Service**، واختار الريبو والفرع.
-  3. **Root Directory:** `v2`. **Language:** Python 3. **Build Command:** `pip install -r requirements.txt`. **Start Command:** `python run.py`. المنطقة Frankfurt والخطة **Free**.
-  4. في Environment Variables ضيف `DATABASE_URL` (عنوان Neon) و`GEMINI_API_KEY` و`ADMIN_EMAIL` و`ADMIN_PASSWORD`، ودوس **Deploy**.
-  - طريقة Blueprint بملف `v2/render.yaml` أسرع، بس Render بيطلب فيها كارت بنكي.
-  - السيرفر المجاني بينام بعد 15 دقيقة من غير زوار، وأول فتحة بعدها بتاخد حوالي دقيقة.
-- Render المجاني بيقفل منافذ الإيميل (`SMTP`)، فكود "نسيت كلمة السر" بيتعمل من صفحة الأدمن.
-- متستخدمش SQLite على Render المجاني: الملفات بتتمسح مع كل إعادة تشغيل.
+  2. في [Railway](https://railway.com) ادخل بحساب GitHub، واختار **New Project ‹ Deploy from GitHub repo**، واختار الريبو.
+  3. افتح الخدمة، ومن **Settings** خلي **Root Directory** `/v2` واختار الفرع. الـ `Dockerfile` بيتقري لوحده.
+  4. من **Variables** ضيف `DATABASE_URL` (عنوان Neon) و`GEMINI_API_KEY` و`ADMIN_EMAIL` و`ADMIN_PASSWORD`، ودوس **Deploy**.
+  5. من **Settings ‹ Networking** دوس **Generate Domain** عشان يطلع اللينك.
+  - الخطة المجانية فيها استهلاك بـ 5 دولار في الشهر. لو خلص، السيرفر بيقف لحد الشهر اللي بعده.
+- **على Render:** ملف `v2/render.yaml` جاهز لطريقة **New ‹ Blueprint**، بس Render طلب كارت بنكي للتأكيد حتى مع الخطة المجانية (يناير 2027).
+- Railway وRender المجانيين بيقفلوا منافذ الإيميل (`SMTP`)، فكود "نسيت كلمة السر" بيتعمل من صفحة الأدمن.
+- متستخدمش SQLite على الاستضافة المجانية: الملفات بتتمسح مع كل إعادة تشغيل.
 - شغّل نسخة واحدة بس من السيرفر، لأن حدود المحاولات محفوظة في الذاكرة.
 
 على جهازك بـ Docker: حط `DB_PASSWORD` في `.env` وبعدها `docker compose up --build`.

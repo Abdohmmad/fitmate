@@ -90,18 +90,18 @@ def check_ai():
 
 def main():
     sys.stdout.reconfigure(errors="replace")  # an old Windows console may not know Arabic letters
+    from server.config import HOSTED, ROOT
     p = argparse.ArgumentParser(description="FitMate")
     p.add_argument("command", nargs="?", choices=["create-admin", "check-ai"])
     p.add_argument("--phone", action="store_true", help="https on the Wi-Fi, so the camera works on a phone")
     p.add_argument("--port", type=int, default=int(os.getenv("PORT", "8000")))
-    p.add_argument("--host", default=os.getenv("HOST") or ("0.0.0.0" if os.getenv("RENDER") else "127.0.0.1"))
+    p.add_argument("--host", default=os.getenv("HOST") or ("0.0.0.0" if HOSTED == "1" else "127.0.0.1"))
     a = p.parse_args()
     if a.command == "create-admin":
         return create_admin()
     if a.command == "check-ai":
         return check_ai()
     from server import create_app
-    from server.config import ROOT
     app = create_app()
     ai = app.extensions["ai"]
     problem = ai.key_problem() if ai.on else ""

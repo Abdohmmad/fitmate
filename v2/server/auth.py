@@ -19,7 +19,8 @@ from .models import LoginSession, PasswordReset, Profile, User, db, now
 bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 COOKIE = "fitmate"
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-hasher = PasswordHasher()
+# OWASP's setting for small servers. The default takes 64 MB for each login, and free hosts give 512 MB in all.
+hasher = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
 NOBODY = hasher.hash(secrets.token_hex(8))  # checked when the email is unknown, so both cases take the same time
 
 
