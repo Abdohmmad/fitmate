@@ -12,7 +12,7 @@
 </tr>
 <tr>
 <td align="center" valign="top">The full app, in Arabic and English, with colour themes</td>
-<td align="center" valign="top">The first app, in English. Tap Skip, then Try the demo without an account</td>
+<td align="center" valign="top">The first app, in English. Tap Skip, Log In, then Try the demo without an account</td>
 <td align="center" valign="top">Only the squat check by camera, in Arabic</td>
 </tr>
 </table>
