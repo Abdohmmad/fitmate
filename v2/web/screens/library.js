@@ -10,6 +10,7 @@ import { history as lifts } from "../logic.js";
 import { go, redraw } from "../nav.js";
 import { CLIPS, playMotion, motionData, depthChart } from "../motion.js";
 import { buzz, calm, pop } from "../fx.js";
+import { play } from "../sound.js";
 import { MUSCLES, worked, fillBodies, bodyPicker } from "../body.js";
 import { addToDay, addToPlan } from "./train.js";
 import { addToSession } from "./log.js";
@@ -159,11 +160,11 @@ const press = (b) => { const on = b.getAttribute("aria-pressed") !== "true"; b.s
 async function place(id) {
   if (!S.user) { toast(t("Create an account to save a plan")); return go("#signup"); }
   const open = openSession(), days = S.split?.days ?? [];
-  if (!open && !days.length) { toast(t("Make a plan first")); return go("#split"); }
+  if (!open && !days.length) { toast(t("Make a plan first"), "wrong"); return go("#split"); }
   const to = await pick(t("Where do you want it?"), [...(open ? [["now", t("The workout that is open now"), esc(open.name)]] : []), ...days.map((d) => [String(d.day), esc(d.name), count("exercise", d.list.length)])]);
   if (!to) return;
   const ok = to === "now" ? addToSession(open.id, id) !== false : addToPlan(+to, id);
-  toast(t(ok ? "{name} was added" : "{name} is already there", { name: EX[id].name }));
+  toast(t(ok ? "{name} was added" : "{name} is already there", { name: EX[id].name }), ok ? "saved" : "wrong");
 }
 export const actions = {
   "clip-play": () => { const v = document.getElementById("clip"); if (v) v.paused ? v.play().catch(() => {}) : v.pause(); },
@@ -187,8 +188,8 @@ export const actions = {
   "poses-play": (_, b) => { const on = b.closest(".poses").classList.toggle("still"); b.setAttribute("aria-label", t(on ? "Play" : "Pause")); b.innerHTML = ic(on ? "play" : "pause"); },
   "lib-add": (v) => {
     const [id, mode, arg] = v.split(":"), name = EX[id].name;
-    if (mode === "plan") { toast(t(addToDay(arg, id) ? "{name} was added" : "{name} is already there", { name })); return; }
-    if (mode === "session") { const i = addToSession(arg, id); if (i === false) return toast(t("{name} is already there", { name })); return go(`#log/${arg}/${i}`, true); }
+    if (mode === "plan") { const ok = addToDay(arg, id); toast(t(ok ? "{name} was added" : "{name} is already there", { name }), ok ? "saved" : "wrong"); return; }
+    if (mode === "session") { const i = addToSession(arg, id); if (i === false) return toast(t("{name} is already there", { name }), "wrong"); play("saved"); return go(`#log/${arg}/${i}`, true); }
     return place(id);
   },
   "ex-add": (v) => place(v),

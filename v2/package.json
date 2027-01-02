@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/test_i18n.mjs tests/test_look.mjs tests/test_logic.mjs tests/test_squat.mjs tests/test_reps.mjs",
+    "test": "node --test tests/test_i18n.mjs tests/test_look.mjs tests/test_sound.mjs tests/test_logic.mjs tests/test_squat.mjs tests/test_reps.mjs",
     "e2e": "node --test tests/e2e.mjs",
     "site": "node browser/build.mjs ../site"
   }

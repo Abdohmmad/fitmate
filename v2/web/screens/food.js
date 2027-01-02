@@ -6,6 +6,7 @@ import { addDays, dailyTarget, fromIso, iso, sum } from "../logic.js";
 import { count, date, lang, num, t, gap } from "../i18n.js";
 import { ask, bar, btn, chips, empty, esc, field, ic, iconBtn, photo, stats, toast, top } from "../ui.js";
 import { go, redraw } from "../nav.js";
+import { play, wake } from "../sound.js";
 import { error, why } from "./start.js";
 
 const SLOTS = ["Breakfast", "Lunch", "Dinner", "Snack"];
@@ -19,7 +20,7 @@ const target = () => S.profile.target ?? { kcal: 2000, p: 120, c: 220, f: 60 };
 const ICON = { photo: "camera", label: "file", manual: "edit", foods: "apple", recipe: "food" };
 export function log(items, source) {
   const { day, slot } = place(); saveMeal({ id: uid(), day, slot, source, items });
-  toast(t("Added to {slot}", { slot: t(slot) })); go(day === iso() ? "#diary" : "#diary/" + day, location.hash.startsWith("#detected"));
+  toast(t("Added to {slot}", { slot: t(slot) }), "meal"); go(day === iso() ? "#diary" : "#diary/" + day, location.hash.startsWith("#detected"));
 }
 
 const diary = { tab: "food", html(d) {
@@ -80,16 +81,18 @@ const capture = (kind, title, text, icon) => ({
     const frame = el.querySelector("#frame"), text_ = el.querySelector("#scan-text"); let gone = false;
     // Say it before the person takes a photo, not after
     api("GET", "health").then((x) => x.ai || Promise.reject({ code: "no_ai" })).catch((x) => { if (gone) return; text_.innerHTML = `<span class="red">${esc(why(x))}</span>`; el.querySelectorAll(".two .btn").forEach((b) => { b.classList.add("off"); b.querySelector("input").disabled = true; }); });
+    el.addEventListener("click", () => wake()?.catch(() => {})); // the sounds come later, when the camera gives the photo back
     el.addEventListener("change", async (e) => {
       const file = e.target.files?.[0]; if (!file) return; e.target.value = "";
       let img;
-      try { img = await shrink(file); } catch { text_.textContent = t("This file is not a photo"); return; }
+      try { img = await shrink(file); } catch { text_.textContent = t("This file is not a photo"); play("wrong"); return; }
+      play("photo");
       frame.innerHTML = `<img src="${img}" alt="">`; frame.classList.add("busy"); text_.textContent = t("Reading the photo…");
       try {
         const out = await api("POST", "ai/" + kind, { image: img, day: iso(), lang }); if (gone) return;
         found = { items: kind === "meal" ? out.items : [out.item], sure: kind === "label" || out.sure, source: kind === "meal" ? "photo" : "label", img, portion: 1 };
-        go("#detected", true);
-      } catch (x) { if (gone) return; frame.classList.remove("busy"); text_.innerHTML = `<span class="red">${esc(why(x))}</span>`; }
+        play("found"); go("#detected", true);
+      } catch (x) { if (gone) return; play("wrong"); frame.classList.remove("busy"); text_.innerHTML = `<span class="red">${esc(why(x))}</span>`; }
     });
     return () => { gone = true; };
   },
@@ -150,7 +153,7 @@ export const actions = {
   "slot": (v, b) => { to = { ...place(), slot: v }; for (const c of b.parentElement.children) { c.classList.toggle("on", c === b); c.setAttribute("aria-pressed", c === b); } const main = b.closest("main").querySelector("form .btn:not(.alt)"); if (main && location.hash.startsWith("#food-item")) main.textContent = t("Add to {slot}", { slot: t(v) }); },
   "ideas": (v) => go("#meals/" + v, true),
   "food-add": (id, f) => { const g = +f.elements.g.value; if (g > 0) log([foodItem(id, g)], "foods"); },
-  "portion": (v) => { found.portion = Math.min(5, Math.max(0.25, found.portion + +v)); redraw(); },
+  "portion": (v) => { found.portion = Math.min(5, Math.max(0.25, found.portion + +v)); play("tap"); redraw(); },
   "item-edit": async (v) => { const x = await editItem(scaled()[v]); if (!x) return; found.items = scaled(); found.portion = 1; found.items[v] = x; redraw(); },
   "item-drop": (v) => { found.items.splice(+v, 1); redraw(); },
   "detected-save": () => { const x = found; log(scaled(), x.source); found = null; },
@@ -164,13 +167,13 @@ export const actions = {
   "recipe-shop": (v) => {
     const have = new Map(S.shopping.filter((x) => !x.done).map((x) => [x.name, x])), list = [...S.shopping];
     for (const x of RECIPES.find((r) => r.id === v).items) { const old = have.get(x.name), g = old && /^(\d+) /.exec(old.note ?? ""); if (old) { if (g) old.note = `${+g[1] + x.g} ${t("g")}`; } else list.push({ id: uid(), name: x.name, note: `${x.g} ${t("g")}`, done: false }); }
-    setShopping(list); toast(t("Added to your shopping list"));
+    setShopping(list); toast(t("Added to your shopping list"), "saved");
   },
-  "shop-add": (_, f) => { const name = f.elements.name.value.trim(); if (!name) return; setShopping([...S.shopping, { id: uid(), name, note: null, done: false }]); redraw(); document.querySelector("form.reply input")?.focus(); },
-  "shop-tick": (v) => { const x = S.shopping.find((y) => y.id === v); x.done = !x.done; setShopping(S.shopping); redraw(); },
+  "shop-add": (_, f) => { const name = f.elements.name.value.trim(); if (!name) return; setShopping([...S.shopping, { id: uid(), name, note: null, done: false }]); play("tap"); redraw(); document.querySelector("form.reply input")?.focus(); },
+  "shop-tick": (v) => { const x = S.shopping.find((y) => y.id === v); x.done = !x.done; play(x.done ? "set" : "off"); setShopping(S.shopping); redraw(); },
   "shop-drop": (v) => { setShopping(S.shopping.filter((x) => x.id !== v)); redraw(); },
-  "shop-clear": () => { const left = S.shopping.filter((x) => !x.done); if (left.length === S.shopping.length) return toast(t("Tap the things you bought first")); setShopping(left); redraw(); },
-  "shop-share": async () => { const text = S.shopping.filter((x) => !x.done).map((x) => `- ${x.name}${x.note ? ` (${x.note})` : ""}`).join("\n") || "-"; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast(t("The list was copied")); } } catch (e) { if (e.name !== "AbortError") toast(t("The list could not be shared")); } },
-  "target": (_, f) => { const e = f.elements; setProfile({ target: { kcal: Math.round(+e.kcal.value), p: Math.round(+e.p.value), c: Math.round(+e.c.value), f: Math.round(+e.f.value) } }); toast(t("Saved")); go("#diary"); },
-  "target-auto": () => { const p = S.profile; if (!p.height || !p.weight || !p.birth) return toast(t("Finish your profile first")); setProfile({ target: dailyTarget(p) }); toast(t("Saved")); redraw(); },
+  "shop-clear": () => { const left = S.shopping.filter((x) => !x.done); if (left.length === S.shopping.length) return toast(t("Tap the things you bought first"), "wrong"); play("gone"); setShopping(left); redraw(); },
+  "shop-share": async () => { const text = S.shopping.filter((x) => !x.done).map((x) => `- ${x.name}${x.note ? ` (${x.note})` : ""}`).join("\n") || "-"; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast(t("The list was copied"), "saved"); } } catch (e) { if (e.name !== "AbortError") toast(t("The list could not be shared")); } },
+  "target": (_, f) => { const e = f.elements; setProfile({ target: { kcal: Math.round(+e.kcal.value), p: Math.round(+e.p.value), c: Math.round(+e.c.value), f: Math.round(+e.f.value) } }); toast(t("Saved"), "saved"); go("#diary"); },
+  "target-auto": () => { const p = S.profile; if (!p.height || !p.weight || !p.birth) return toast(t("Finish your profile first"), "wrong"); setProfile({ target: dailyTarget(p) }); toast(t("Saved"), "saved"); redraw(); },
 };

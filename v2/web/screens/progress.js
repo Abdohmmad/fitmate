@@ -65,6 +65,6 @@ export const screens = { progress, lift, checks, weight, report, badges: badgeSc
 
 export const actions = {
   "chart-kind": (v) => { chart = v; redraw(); },
-  "weight-add": (_, f) => { setWeight(iso(), Math.round(toKg(+f.elements.kg.value) * 100) / 100); toast(t("Saved")); redraw(); },
+  "weight-add": (_, f) => { setWeight(iso(), Math.round(toKg(+f.elements.kg.value) * 100) / 100); toast(t("Saved"), "saved"); redraw(); },
   "weight-remove": async (v) => { if (await ask(t("Delete this weight?"), "", t("Delete"), { danger: true })) { removeWeight(v); redraw(); } },
 };

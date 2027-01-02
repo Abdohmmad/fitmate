@@ -30,14 +30,16 @@ after(async () => { await browser?.close(); server?.kill(); rmSync(DIR, { recurs
 
 let n = 0;
 /** A new person on a phone. With plan = true the questions are answered through the API, so most tests start at home. */
-async function person({ lang = "ar", plan = true, w = 390, h = 844, theme = "dark" } = {}) {
-  const c = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: w < 800, isMobile: w < 800 }), p = await c.newPage(), email = `p${process.pid}-${++n}@example.com`;
+async function person({ lang = "ar", plan = true, w = 390, h = 844, theme = "dark", hear = false } = {}) {
+  const c = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: w < 800, isMobile: w < 800, serviceWorkers: hear ? "block" : "allow" }), p = await c.newPage(), email = `p${process.pid}-${++n}@example.com`;
   p.setDefaultTimeout(8000); p.wrong = [];
   p.on("pageerror", (e) => p.wrong.push(e.message));
   p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|INFO:|WebGL|GL Driver/.test(m.text())) p.wrong.push(m.text()); });
   await c.addInitScript(([lang, theme]) => { if (!localStorage.getItem("fitmate-look")) localStorage.setItem("fitmate-look", JSON.stringify({ lang, theme })); }, [lang, theme]);
   const call = async (method, path, data) => { const r = await c.request.fetch(B + "api/" + path, { method, data, headers: { "X-FitMate": "1" } }); return r.json(); };
   const must = async (...a) => { const r = await call(...a); assert.ok(r.ok, `${a[1]}: ${JSON.stringify(r).slice(0, 200)}`); return r; };
+  // hear: the page also writes down each sound that it really plays, and when
+  if (hear) await c.route("**/sound.js", async (r) => { const x = await r.fetch(), code = (await x.text()).replace("sing(c, name, from) {", "$& if (c instanceof AudioContext) (globalThis.heard ??= []).push([name, c.state, performance.now() + (from - c.currentTime) * 1000]);"); await r.fulfill({ response: x, body: code }); });
   if (plan) {
     await must("POST", "auth/register", { name: "Test Person", email, password: "password-1", language: lang });
     await must("PUT", "profile", { lang, theme, gender: "Man", birth: new Date().getFullYear() - 25, height: 178, weight: 80, goal: "Build muscle", level: "Intermediate", days: 4, equipment: "full_gym", target: { kcal: 2800, p: 160, c: 340, f: 85 }, onboarded: true });
@@ -140,6 +142,36 @@ describe("FitMate in the browser", { concurrency: 4 }, () => {
     await p.goto(B + "#form-check/squat"); await p.click("#cam-go"); await p.waitForSelector(".stop:not([hidden])", { timeout: 60000 });
     await p.waitForFunction(() => +document.querySelector("#reps").textContent >= 2, null, { timeout: 30000 }); await p.screenshot({ path: join(process.env.SHOTS ?? DIR, "camera.png") }); await p.click(".stop"); await at(p, "#form-result"); await p.waitForTimeout(700); await p.screenshot({ path: join(process.env.SHOTS ?? DIR, "result.png"), fullPage: true });
     await p.click("[data-act=save-check]"); await at(p, "#progress"); await sent(p); const { checks } = await call("GET", "state"); x.diagnostic(JSON.stringify(checks)); assert.ok(checks[0].reps >= 2);
+    assert.deepEqual(p.wrong, []); await c.close();
+  });
+
+  test("sounds: the rest starts and ends, a set, a meal with its photo, and the button that stops them", async (x) => {
+    const { c, p } = await person({ hear: true }), heard = () => p.evaluate(() => { const h = globalThis.heard ?? []; globalThis.heard = []; return h; }), names = async () => (await heard()).map((h) => h[0]);
+    const wait = (name) => p.waitForFunction((n) => globalThis.heard?.some((h) => h[0] === n), name, { timeout: 15000 });
+    await p.goto(B + "#split"); await p.click("[data-act=start-day]"); await at(p, "#log/"); await wait("start"); await names();
+    /** Moves the clock close to its end, then presses +15 */
+    const soon = async (ms) => { await p.evaluate(async (ms) => { (await import("./store.js")).S.rest.end = Date.now() + ms - 15000; }, ms); await p.click("[data-t='15']"); };
+    await p.fill("[data-set='0'][data-f=kg]", "0"); await p.dispatchEvent("[data-set='0'][data-f=kg]", "change"); await p.click("[data-act=set-log]"); await wait("wrong"); await names();
+    await p.fill("[data-set='0'][data-f=kg]", "60"); await p.dispatchEvent("[data-set='0'][data-f=kg]", "change"); await p.click("[data-act=set-log]"); await at(p, "#rest/"); await wait("rest"); await soon(3900);
+    await wait("over"); await at(p, "#log/"); const one = await heard(), gaps = one.slice(-4).map((h, i, all) => (i ? h[2] - all[i - 1][2] : 1000)); x.diagnostic(JSON.stringify(one.map((h) => [h[0], Math.round(h[2] - one[0][2])])));
+    assert.match(one.map((h) => h[0]).join(), /^(set|record),rest,tap,tick,tick,tick,over$/); assert.ok(one.every((h) => h[1] === "running"), "the phone really plays them");
+    assert.ok(gaps.every((g) => Math.abs(g - 1000) < 120), "the last seconds are even: " + gaps.map(Math.round));
+    // another screen is open when the rest ends
+    await p.click("[data-act=set-log]"); await at(p, "#rest/"); await soon(1500); await p.click("[data-go='#pain']"); await at(p, "#pain"); await wait("over"); assert.match(await p.innerText("#toast"), /الراحة خلصت/); assert.ok((await p.evaluate(() => location.hash)).startsWith("#pain")); assert.equal((await store(p)).rest, null); await names();
+    // the app is opened again in the middle of a rest: one tap is enough
+    await p.goBack(); await p.goto(B + "#split"); await p.evaluate(() => { location.hash = `#log/${JSON.parse(localStorage.getItem("fitmate-v2")).sessions.at(-1).id}/0`; }); await p.click("[data-act=set-log]"); await at(p, "#rest/"); await soon(6000); await p.reload(); await p.click(".ring"); await wait("over"); assert.ok(!(await names()).includes("rest"));
+    // skipping and taking a set back: no bell later
+    await p.waitForSelector("[data-act=set-tick][aria-pressed=true]"); await p.click("[data-act=set-tick][aria-pressed=true]"); await wait("off"); await p.click("[data-act=set-log]"); await at(p, "#rest/"); await soon(1800); await p.click("#skip"); await at(p, "#log/"); await names(); await p.waitForTimeout(2500); assert.deepEqual(await names(), []);
+    await p.click("[data-act^=finish]"); await p.click("dialog .btn:not(.alt)"); await at(p, "#summary/"); assert.deepEqual(await names(), ["finish"]);
+    // a meal: the photo, the answer, the diary
+    await p.route("**/api/health", (r) => r.fulfill({ json: { ok: true, ai: true } })); await p.route("**/api/ai/meal", (r) => r.fulfill({ json: { ok: true, sure: true, items: [{ name: "كشري", g: 400, kcal: 600, p: 20, c: 110, f: 9 }] } }));
+    await p.goto(B + "#meal-camera"); await p.setInputFiles("input[capture]", join(ROOT, "web/icons/icon-192.png")); await at(p, "#detected"); await p.click("[data-act=detected-save]"); await at(p, "#diary"); assert.deepEqual(await names(), ["photo", "found", "meal"]);
+    await p.click("[data-act^=meal-remove]"); await p.click("dialog .btn:not(.alt)"); await wait("gone"); await p.goto(B + "#home"); await names(); await p.click("[data-act=drink]"); assert.deepEqual(await names(), ["water"]);
+    await p.goto(B + "#preferences"); await p.click("[data-act=sound-try][data-v=over]"); assert.deepEqual(await names(), ["over"]); await p.click("[data-act=pref-sound][data-v=off]"); assert.equal(await p.locator("[data-act=sound-try]").count(), 0);
+    await p.goto(B + "#home"); await p.reload(); await p.click("[data-act=drink]"); await p.waitForTimeout(300); assert.deepEqual(await names(), [], "off stays off");
+    // how loud each one is
+    const loud = await p.evaluate(async () => { const { SOUNDS, lengthOf, sing } = await import("./sound.js"), out = {}; for (const n of Object.keys(SOUNDS)) { const o = new OfflineAudioContext(1, Math.ceil(lengthOf(n) * 44100), 44100); sing(o, n, 0); const d = (await o.startRendering()).getChannelData(0); out[n] = [Math.max(...Array.from(d.filter((_, i) => i % 1 === 0), Math.abs).reduce((a, v, i) => { a[i >> 12] = Math.max(a[i >> 12] ?? 0, v); return a; }, [])), Math.hypot(...d.filter((v) => v)) / Math.sqrt(d.length)].map((v) => Math.round(v * 100) / 100); } return out; });
+    x.diagnostic(JSON.stringify(loud)); for (const [n, [top]] of Object.entries(loud)) { assert.ok(top > 0.1 && top < 1, `${n}: ${top}`); if (!["over", "finish"].includes(n)) assert.ok(top <= loud.over[0], `${n} is louder than the end of the rest`); }
     assert.deepEqual(p.wrong, []); await c.close();
   });
 

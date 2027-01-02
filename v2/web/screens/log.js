@@ -9,6 +9,7 @@ import { volumeOf, weightFor } from "../week.js";
 import { STEP, W, plus, shown, toKg, unit } from "../units.js";
 import { go, redraw } from "../nav.js";
 import { buzz, confetti, pop } from "../fx.js";
+import { play, setSound, soundOn, wake } from "../sound.js";
 import { amount, length, newTarget } from "./train.js";
 
 const find = (id) => S.sessions.find((s) => s.id === id);
@@ -36,7 +37,7 @@ async function begin(name, exs, split_day = null) {
     if (open.done.length) end(open); else discardSession(open);
   }
   const s = { id: uid(), day: iso(), name, split_day, status: "in_progress", feel: null, started: Date.now(), finished: null, exs: structuredClone(exs), done: [], rows: {} };
-  saveSession(s);
+  saveSession(s); play("start");
   go(exs.length ? `#log/${s.id}/0` : `#library/session/${s.id}`);
 }
 /** A workout that was forgotten open ends at its last set, not now. */
@@ -80,36 +81,52 @@ const log = {
 };
 
 /* ---------- rest ---------- */
-let sound = null;
-/** Two short beeps. The audio is made ready inside a tap, because phones need that. */
-function beep() { if (!sound) return; for (const at of [0, 0.28]) { const o = sound.createOscillator(), g = sound.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(0.25, sound.currentTime + at); g.gain.exponentialRampToValueAtTime(0.001, sound.currentTime + at + 0.22); o.connect(g).connect(sound.destination); o.start(sound.currentTime + at); o.stop(sound.currentTime + at + 0.24); } }
 /** Keeps the screen on. Returns the function that lets it sleep again. */
 export function stayAwake() { let lock = null, off = false; const get = () => navigator.wakeLock?.request("screen").then((l) => { if (off) l.release(); else lock = l; }).catch(() => {}); const again = () => { if (!document.hidden) get(); }; get(); document.addEventListener("visibilitychange", again); return () => { off = true; lock?.release(); document.removeEventListener("visibilitychange", again); }; }
+const backToSets = (s) => { const next = nextSet(s); go(`#log/${s.id}/${next ? s.exs.findIndex((x) => x.ex === next.ex) : s.now ?? 0}`, true); };
+const soundBtn = () => iconBtn(soundOn() ? "sound" : "mute", "sound", t("Sounds")).replace("<button", `<button aria-pressed="${soundOn()}"`);
+
+let alarm = 0;
+const stopRest = () => { clearTimeout(alarm); S.rest = null; save(); };
+/** The rest ends with a sound on every screen, not only on the one with the clock. */
+function watchRest() {
+  clearTimeout(alarm);
+  if (S.rest) alarm = setTimeout(() => {
+    const r = S.rest, s = openSession(), here = location.hash.startsWith("#rest"); if (!r) return;
+    const late = Date.now() - r.end > 5000; // the phone was asleep or the app was closed
+    stopRest(); if (!s) return;
+    if (!late) { play("over"); navigator.vibrate?.([200, 100, 200]); }
+    if (here || !late) toast(t("Rest is over"));
+    if (here) backToSets(s);
+  }, Math.max(0, S.rest.end - Date.now()));
+}
+watchRest(); // the app was opened again in the middle of a rest
+addEventListener("click", () => { if (S.rest) wake()?.catch(() => {}); }, true);
 const rest = {
   keep: true,
   html(id) {
     const s = find(id), r = S.rest; if (!s || s.status !== "in_progress" || !r) return go(s ? `#log/${id}/${s.now ?? 0}` : "#home", true) ?? null;
     const next = nextSet(s), sets = next && rowsOf(s, s.exs.find((x) => x.ex === next.ex)), hot = r.pr;
-    return top(esc(s.name)) + (hot ? `<section class="card on center"><div class="amber" style="margin:auto">${ic("trophy", 34)}</div><h2>${t("New record!")}</h2><p>${EX[r.ex].name}: ${W(r.pr)}</p></section>` : "") + `<section class="card center"><small>${t("Rest")}</small><div class="timer" dir="ltr">${ring(1, "0:00")}</div><div class="chips fill"><button class="chip" data-t="-15">&lrm;−15 ${t("sec")}</button><button class="chip" data-t="15">&lrm;+15 ${t("sec")}</button><button class="chip on" id="skip">${t("Skip")}</button></div></section>
+    return top(esc(s.name), { right: soundBtn() }) + (hot ? `<section class="card on center"><div class="amber" style="margin:auto">${ic("trophy", 34)}</div><h2>${t("New record!")}</h2><p>${EX[r.ex].name}: ${W(r.pr)}</p></section>` : "") + `<section class="card center"><small>${t("Rest")}</small><div class="timer" dir="ltr">${ring(1, "0:00")}</div><div class="chips fill"><button class="chip" data-t="-15">&lrm;−15 ${t("sec")}</button><button class="chip" data-t="15">&lrm;+15 ${t("sec")}</button><button class="chip on" id="skip">${t("Skip")}</button></div></section>
     ${next ? `<div class="card"><small>${t("Next")}</small><b>${EX[next.ex].name} · ${t("set {n}", { n: sets.indexOf(next.row) + 1 })}</b><small>${next.row.kg ? W(next.row.kg) + " × " : ""}${next.row.reps} ${label(next.ex)}</small></div>` : ""}${btn(t("Something hurts"), "#pain", "danger")}<span class="push"></span>${btn(t("Finish the workout"), "finish:" + id, "alt")}`;
   },
   mount(el, id) {
     const s = find(id), r = S.rest; if (!r) return null;
     const text = el.querySelector(".ring b"), arc = el.querySelector(".ring .v"), L = 2 * Math.PI * 34, sleep = stayAwake();
     if (r.pr && !r.shown) { r.shown = true; confetti(); }
-    const leave = () => { S.rest = null; save(); const next = nextSet(s); go(`#log/${id}/${next ? s.exs.findIndex((x) => x.ex === next.ex) : s.now ?? 0}`, true); };
-    arc.style.transition = "none";
+    arc.style.transition = "none"; let timer = 0;
     const tick = () => {
-      const sec = Math.max(0, Math.ceil((r.end - Date.now()) / 1000));
+      clearTimeout(timer);
+      const left = Math.max(0, r.end - Date.now()), sec = Math.ceil(left / 1000);
       text.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
       arc.style.strokeDashoffset = L * (1 - Math.min(1, sec / r.total));
-      if (sec <= 5 && sec > 0 && text.dataset.s !== String(sec)) { text.dataset.s = sec; pop(text); buzz(20); }
-      if (!sec) { if (Date.now() - r.end < 5000) { navigator.vibrate?.([200, 100, 200]); beep(); } toast(t("Rest is over")); leave(); }
+      if (sec <= 5 && sec > 0 && text.dataset.s !== String(sec)) { text.dataset.s = sec; pop(text); buzz(20); if (sec <= 3) play("tick"); }
+      if (sec) timer = setTimeout(tick, left - (sec - 1) * 1000 + 5); // when the next second begins, so the ticks are even
     };
-    el.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => { r.end = Math.max(Date.now() + 1000, r.end + b.dataset.t * 1000); r.total = Math.max(r.total, (r.end - Date.now()) / 1000); save(); tick(); }));
-    el.querySelector("#skip").addEventListener("click", leave);
-    const timer = setInterval(tick, 250); setTimeout(tick);
-    return () => { clearInterval(timer); sleep(); };
+    el.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => { r.end = Math.max(Date.now() + 1000, r.end + b.dataset.t * 1000); r.total = Math.max(r.total, (r.end - Date.now()) / 1000); delete text.dataset.s; save(); play("tap"); watchRest(); tick(); }));
+    el.querySelector("#skip").addEventListener("click", () => { play("tap"); stopRest(); backToSets(s); });
+    tick();
+    return () => { clearTimeout(timer); sleep(); };
   },
 };
 /** After a set: save it, then rest when there is another set to do. */
@@ -117,10 +134,10 @@ export function setDone(s, x, r, extra = {}) {
   Object.assign(r, { done: true, at: Date.now() }, extra); justDone = r.id;
   saveSession(s); buzz(25);
   r.pr = s.done.find((d) => d.id === r.id)?.pr;
-  try { sound ??= new AudioContext(); if (sound.state === "suspended") sound.resume(); } catch { /* no sound on this device */ }
   const last = rowsOf(s, x).every((y) => y.done);
-  if (last && s.exs.every((y) => rowsOf(s, y).every((z) => z.done))) { if (r.pr) { toast(t("New record!")); confetti(); } return `#log/${s.id}/${s.exs.indexOf(x)}`; }
-  S.rest = { end: Date.now() + x.rest * 1000, total: x.rest, ex: x.ex, pr: r.pr ? r.kg : 0 }; save();
+  if (last && s.exs.every((y) => rowsOf(s, y).every((z) => z.done))) { stopRest(); play(r.pr ? "record" : "set"); if (r.pr) { toast(t("New record!")); confetti(); } return `#log/${s.id}/${s.exs.indexOf(x)}`; }
+  S.rest = { end: Date.now() + x.rest * 1000, total: x.rest, ex: x.ex, pr: r.pr ? r.kg : 0 }; save(); watchRest();
+  play(r.pr ? "record" : "set", "rest");
   return `#rest/${s.id}`;
 }
 
@@ -143,23 +160,24 @@ export const screens = { log, rest, summary };
 const current = () => { const d = document.getElementById("log").dataset, s = find(d.s), x = s.exs[d.i]; return { s, x, sets: rowsOf(s, x) }; };
 function tickSet(k) {
   const { s, x, sets } = current(), r = sets[k];
-  if (r.done) { r.done = false; r.pr = false; saveSession(s); return redraw(); }
-  if (loaded(x.ex) && !r.kg) { const box = document.querySelector(`[data-set="${k}"][data-f="kg"]`); toast(t("Write the weight first")); pop(box); return box.focus(); }
+  if (r.done) { r.done = false; r.pr = false; stopRest(); saveSession(s); play("off"); return redraw(); }
+  if (loaded(x.ex) && !r.kg) { const box = document.querySelector(`[data-set="${k}"][data-f="kg"]`); toast(t("Write the weight first"), "wrong"); pop(box); return box.focus(); }
   const to = setDone(s, x, r);
   if (to === location.hash) redraw(); else go(to);
 }
 export const actions = {
+  "sound": () => { setSound(!soundOn()); play("saved"); redraw(); },
   "start-day": (v) => { const d = S.split?.days.find((x) => x.id === v); if (d) begin(d.name, d.list.filter((x) => EX[x.ex]), d.id); },
   "start-ready": (v) => begin(READY[v].name, READY[v].list),
   "start-free": () => begin(t("Free workout"), []),
   "set-log": () => tickSet(current().sets.findIndex((r) => !r.done)),
   "set-tick": (v) => tickSet(+v),
-  "set-add": () => { const { x, sets } = current(), l = sets.at(-1); if (sets.length >= 20) return; sets.push({ id: uid(), kg: l?.kg ?? 0, reps: l?.reps ?? x.min, done: false }); save(); redraw(); },
-  "set-drop": () => { const { sets } = current(), k = sets.findLastIndex((r) => !r.done); if (k >= 0 && sets.length > 1) sets.splice(k, 1); save(); redraw(); },
+  "set-add": () => { const { x, sets } = current(), l = sets.at(-1); if (sets.length >= 20) return; sets.push({ id: uid(), kg: l?.kg ?? 0, reps: l?.reps ?? x.min, done: false }); save(); play("tap"); redraw(); },
+  "set-drop": () => { const { sets } = current(), k = sets.findLastIndex((r) => !r.done); if (k >= 0 && sets.length > 1) sets.splice(k, 1); save(); play("tap"); redraw(); },
   "bump": (v) => {
     const [f, d] = v.split(":"), { x, sets } = current(), k = sets.findIndex((r) => !r.done), box = document.querySelector(`[data-set="${k}"][data-f="${f}"]`);
     const step = f === "kg" ? STEP() : unitOf(x.ex) === "seconds" ? 5 : 1;
-    box.value = Math.max(f === "kg" ? 0 : 1, (+box.value || 0) + d * step); box.dispatchEvent(new Event("change", { bubbles: true })); pop(box);
+    box.value = Math.max(f === "kg" ? 0 : 1, (+box.value || 0) + d * step); box.dispatchEvent(new Event("change", { bubbles: true })); pop(box); play("tap");
   },
   "ex-skip": (v) => { const [id, i] = v.split(":"), s = find(id), [x] = s.exs.splice(+i, 1); delete s.rows?.[x.ex]; saveSession(s); go(`#log/${id}/${Math.min(+i, Math.max(0, s.exs.length - 1))}`, true); redraw(); },
   "finish": async (id) => {
@@ -167,7 +185,7 @@ export const actions = {
     if (!s.done.length) return actions.discard(id);
     const left = s.exs.reduce((a, x) => a + rowsOf(s, x).filter((r) => !r.done).length, 0);
     if (left && !(await ask(t("Finish the workout?"), t("{sets} are not done. Only what you did is saved.", { sets: count("set", left) }), t("Finish")))) return;
-    end(s); go("#summary/" + id, true);
+    end(s); play("finish"); go("#summary/" + id, true);
   },
   "discard": async (id) => { if (!(await ask(t("Discard this workout?"), t("Nothing from it is saved."), t("Discard"), { danger: true }))) return; discardSession(find(id)); S.rest = null; save(); go("#split", true); },
   "feel": (v) => { const [id, f] = v.split(":"), s = find(id); s.feel = s.feel === f ? null : f; saveSession(s); redraw(); },

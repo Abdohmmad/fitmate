@@ -7,6 +7,7 @@ import { FormCheck, playRep } from "../form-check.js";
 import { Coach, hush, sayOn, sayStart } from "../voice.js";
 import { playMotion, motionData, depthChart, deeperThan } from "../motion.js";
 import { confetti, pop, buzz, calm, paint } from "../fx.js";
+import { play } from "../sound.js";
 import { go, redraw } from "../nav.js";
 import { rowsOf, setDone, stayAwake } from "./log.js";
 
@@ -27,7 +28,7 @@ const formCheck = {
     const update = (u) => {
       coach.update(u); // out loud: the phone is 2 to 3 metres away
       if (u.reps > reps) {
-        reps = u.reps; buzz(40); pop($("#reps"));
+        reps = u.reps; buzz(40); pop($("#reps")); if (S.profile.voice !== false) play(u.tone === "bad" ? "miss" : "rep"); // the button in the picture makes the whole check quiet
         if (!calm()) flash.animate([0.5, 0].map((opacity) => ({ opacity, background: u.tone === "bad" ? "#ff6b6b" : paint("good") })), { duration: 520, easing: "ease-out" });
       }
       $("#reps").textContent = u.reps; $("#time").textContent = clock(u.seconds);
@@ -85,7 +86,7 @@ const formResult = {
   mount(el) {
     const c = el.querySelector("#you"); if (!c) return null;
     const rep = result.reps[shown], you = playRep(c, rep), ref = playMotion(el.querySelector("#ref"), "squat", { interactive: true });
-    if (result.score >= 80 && el.className) confetti();
+    if (result.score >= 80 && el.className) { confetti(); play("record"); }
     motionData().then(({ dataset: d }) => {
       const all = d.Squat.depths, card = el.querySelector("#depth-card");
       if (!Number.isFinite(rep.minFold)) return;
@@ -105,9 +106,9 @@ export const actions = {
     const s = result; result = null;
     saveCheck({ id: uid(), ex: s.ex, at: Date.now(), reps: s.total, judged: s.judged, good: s.good, valgus: s.valgus, shallow: s.shallow, lean: s.lean, score: s.score });
     const open = s.sid && S.sessions.find((x) => x.id === s.sid && x.status === "in_progress"), x = open?.exs.find((y) => y.ex === s.ex), r = x && rowsOf(open, x).find((y) => !y.done);
-    if (!r) { toast(t("Result saved")); return go("#progress", true); }
+    if (!r) { toast(t("Result saved"), "saved"); return go("#progress", true); }
     const heavy = !["bodyweight-squat"].includes(s.ex) && !r.kg;
-    if (heavy) { r.reps = s.total; r.score = s.score; toast(t("Write the weight, then log the set")); return go(`#log/${open.id}/${open.exs.indexOf(x)}`, true); }
+    if (heavy) { r.reps = s.total; r.score = s.score; toast(t("Write the weight, then log the set"), "saved"); return go(`#log/${open.id}/${open.exs.indexOf(x)}`, true); }
     toast(t("Set saved: {reps}", { reps: count("rep", s.total) }));
     return go(setDone(open, x, r, { reps: s.total, score: s.score }), true);
   },

@@ -4,6 +4,7 @@ import { WATER_GOAL, addDays, fromIso, iso } from "../logic.js";
 import { count, date, dayName, num, t } from "../i18n.js";
 import { ask, bars, btn, chips, empty, esc, field, ic, ring, row, toast, top } from "../ui.js";
 import { go, redraw } from "../nav.js";
+import { play } from "../sound.js";
 import { JOINTS, jointName } from "./setup.js";
 import { waterCard } from "./home.js";
 
@@ -31,7 +32,7 @@ const recovery = {
       $("#week").innerHTML = bars(week.map((d) => { const x = S.recovery[d]; return { v: which === "water" ? Math.round((x?.water ?? 0) / 100) / 10 : x?.[which] ?? 0, label: dayName(fromIso(d)), on: d === day }; }));
     };
     sleep.addEventListener("input", () => { $("#hours").textContent = count("hour", +sleep.value); });
-    sleep.addEventListener("change", () => { setRecovery(day, { sleep: +sleep.value }); show(); });
+    sleep.addEventListener("change", () => { setRecovery(day, { sleep: +sleep.value }); play("saved"); show(); });
     $("#which").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (!b) return; which = b.dataset.k; for (const c of $("#which").children) { c.classList.toggle("on", c === b); c.setAttribute("aria-pressed", c === b); } show(); });
     document.addEventListener("recovery", show); show();
     return () => document.removeEventListener("recovery", show);
@@ -57,10 +58,10 @@ export const actions = {
   "pain-joint": (v) => { report.joint = v; redraw(); }, "pain-level": (v) => { report.severity = v; redraw(); },
   "pain-save": async () => {
     const old = painNow().find((x) => x.joint === report.joint), x = { id: old?.id ?? uid(), joint: report.joint, severity: report.severity, note: report.note.trim() || null, day: old?.day ?? iso(), resolved: null };
-    saveInjury(x); report = null;
+    saveInjury(x); report = null; play("saved");
     const open = location.hash;
     if (S.split && (await ask(t("Build a plan without it?"), t("A new plan leaves out every exercise that loads your {joint}. You see it before it replaces the old one.", { joint: jointName(x.joint) }), t("Build a new plan")))) return go("#new-plan", true);
     toast(t("Saved")); if (location.hash === open) go("#recovery", true);
   },
-  "pain-gone": (v) => { const x = S.injuries.find((y) => y.id === v); saveInjury({ ...x, resolved: iso() }); toast(t("Good news. New plans can use it again")); redraw(); },
+  "pain-gone": (v) => { const x = S.injuries.find((y) => y.id === v); saveInjury({ ...x, resolved: iso() }); toast(t("Good news. New plans can use it again"), "saved"); redraw(); },
 };

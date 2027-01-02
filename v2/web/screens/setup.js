@@ -8,6 +8,7 @@ import { focus, minutes } from "../week.js";
 import { range } from "../units.js";
 import { go, redraw } from "../nav.js";
 import { confetti } from "../fx.js";
+import { play } from "../sound.js";
 
 export const GOALS = [["Build muscle", "gym"], ["Lose fat", "flame"], ["Get stronger", "trophy"], ["Stay fit", "apple"]];
 export const LEVELS = [["Beginner", "Less than 6 months of training"], ["Intermediate", "6 months to 2 years"], ["Advanced", "More than 2 years"]];
@@ -65,7 +66,7 @@ export async function smallPhoto(file) {
     const b = await createImageBitmap(file), c = document.createElement("canvas"), s = Math.min(b.width, b.height);
     c.width = c.height = 200; c.getContext("2d").drawImage(b, (b.width - s) / 2, (b.height - s) / 2, s, s, 0, 0, 200, 200);
     return c.toDataURL("image/jpeg", 0.8);
-  } catch { toast(t("This file is not a photo")); return null; }
+  } catch { toast(t("This file is not a photo"), "wrong"); return null; }
 }
 
 /* ---------- the plan to approve ---------- */
@@ -97,7 +98,7 @@ const newPlan = {
 };
 export const screens = { setup, "new-plan": newPlan };
 
-const finish = () => { if (first()) { setProfile({ onboarded: true }); confetti(); } offer = null; asking = null; go("#home", true); };
+const finish = () => { if (first()) { setProfile({ onboarded: true }); confetti(); play("finish"); } offer = null; asking = null; go("#home", true); };
 export const actions = {
   "setup-pick": (v) => { const [k, x] = v.split(":"); draft()[k] = k === "days" ? +x : x; if (["goal", "level", "equipment"].includes(k)) go(next(k)); else redraw(); },
   "setup-pain": (v) => { const p = draft().pain, i = p.indexOf(v); if (i < 0) p.push(v); else p.splice(i, 1); redraw(); },
@@ -110,6 +111,6 @@ export const actions = {
     a = null; asking = null; go("#new-plan", true);
   },
   "plan-again": () => { if (!offer?.error) variant++; propose(); redraw(); },
-  "plan-yes": () => { setSplit({ id: uid(), name: offer.name, source: offer.source, days: offer.days.map((d) => ({ id: uid(), ...d })) }); toast(t("Your plan is saved")); finish(); },
+  "plan-yes": () => { setSplit({ id: uid(), name: offer.name, source: offer.source, days: offer.days.map((d) => ({ id: uid(), ...d })) }); toast(t("Your plan is saved"), first() ? "" : "saved"); finish(); },
   "plan-later": finish,
 };

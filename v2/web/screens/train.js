@@ -113,7 +113,7 @@ const session = {
       const s = S.sessions.find((x) => x.id === id), x = s?.done.find((y) => y.id === e.target.dataset.set); if (!x) return;
       const v = Number(e.target.value);
       if (e.target.dataset.f === "kg") x.kg = Math.min(1000, Math.max(0, toKg(v || 0))); else x.reps = Math.min(2000, Math.max(1, Math.round(v || 1)));
-      saveSession(s); redraw(); toast(t("Saved"));
+      saveSession(s); redraw(); toast(t("Saved"), "saved");
     });
   },
 };
@@ -123,11 +123,11 @@ export const actions = {
   "plan-day": (v) => { const d = getDraft(), i = d.days.findIndex((x) => x.day === +v); if (i < 0) d.days.push({ id: uid(), day: +v, name: weekdayName(+v), list: [] }); else if (d.days[i].list.length) { const old = d.days[i]; d.days.splice(i, 1); toast(t("{name} was removed. Close without saving to keep it", { name: old.name })); } else d.days.splice(i, 1); d.days.sort((a, b) => WEEK.indexOf(a.day) - WEEK.indexOf(b.day)); redraw(); },
   "plan-save": () => {
     const d = getDraft(); d.name = d.name.trim(); d.days.forEach((x) => { x.name = x.name.trim() || weekdayName(x.day); });
-    if (!d.name) return toast(t("Give your plan a name"));
-    if (!d.days.length) return toast(t("Choose your training days first"));
-    const gap = d.days.find((x) => !x.list.length); if (gap) { toast(t("{day} has no exercises. Add some or remove the day", { day: weekdayName(gap.day) })); return go("#edit-day/" + gap.day); }
+    if (!d.name) return toast(t("Give your plan a name"), "wrong");
+    if (!d.days.length) return toast(t("Choose your training days first"), "wrong");
+    const gap = d.days.find((x) => !x.list.length); if (gap) { toast(t("{day} has no exercises. Add some or remove the day", { day: weekdayName(gap.day) }), "wrong"); return go("#edit-day/" + gap.day); }
     setSplit(d); if (S.profile.days !== d.days.length) setProfile({ days: d.days.length });
-    draft = null; toast(t("Your plan is saved")); go("#split");
+    draft = null; toast(t("Your plan is saved"), "saved"); go("#split");
   },
   "plan-cancel": async () => { if (JSON.stringify(draft) !== JSON.stringify(S.split) && (!draft || draft.days.length) && !(await ask(t("Close without saving?"), t("Your changes will be lost."), t("Close"), { danger: true }))) return; draft = null; go("#split"); },
   "ex-move": (v) => { const [n, i] = v.split(":").map(Number), l = dayOf(n).list; [l[i - 1], l[i]] = [l[i], l[i - 1]]; redraw(); },

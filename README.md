@@ -32,7 +32,7 @@ Your data stays in your browser. The first visit downloads about 15 MB, and afte
 | Part | What it does |
 |---|---|
 | **Plan** | A training plan for your goal, days and equipment, without the exercises that load a joint that hurts |
-| **Workout** | Logs sets and weights, times your rest, keeps records and suggests the next weight |
+| **Workout** | Logs sets and weights, times your rest with a sound at the start and the end, keeps records and suggests the next weight |
 | **Coach** | Reads your training, food and sleep before it answers, in Arabic or English |
 | **Squat check** | Counts your reps with the camera and says what to fix. The video never leaves your device |
 | **Food** | Calories and protein, recipes, a shopping list, and meals or nutrition labels read from a photo |

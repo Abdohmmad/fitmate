@@ -3,6 +3,7 @@ import { S, api, local, signedIn, uid } from "../store.js";
 import { ar, lang, setLook, t } from "../i18n.js";
 import { btn, field, ic, iconBtn, photo, toast, top } from "../ui.js";
 import { go } from "../nav.js";
+import { play } from "../sound.js";
 
 const ERRORS = {
   offline: "No internet connection. Try again when you are back online", wrong_login: "The email or password is not right", email_taken: "This email already has an account. Sign in instead",
@@ -18,7 +19,7 @@ export const why = (e) => t(ERRORS[e.code] ?? FIELDS[e.data?.field] ?? (e.status
 export async function submit(form, work) {
   const b = form.querySelector(".btn:not([type=button])"), note = form.querySelector(".form-error");
   b.disabled = true; note.textContent = "";
-  try { await work(Object.fromEntries(new FormData(form))); } catch (e) { if (!e.code) console.error(e); note.textContent = why(e); } finally { b.disabled = false; }
+  try { await work(Object.fromEntries(new FormData(form))); } catch (e) { if (!e.code) console.error(e); note.textContent = why(e); play("wrong"); } finally { b.disabled = false; }
 }
 export const error = `<p class="form-error" role="alert"></p>`;
 const langBtn = () => `<button class="chip" data-act="other-lang" lang="${ar ? "en" : "ar"}">${ar ? "English" : "العربية"}</button>`;

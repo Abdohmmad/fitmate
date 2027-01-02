@@ -4,6 +4,7 @@ import { dailyTarget, iso } from "../logic.js";
 import { count, lang, num, setLook, t, gap } from "../i18n.js";
 import { ask, btn, chips, esc, field, ic, row, select, stats, toast, top } from "../ui.js";
 import { calm } from "../fx.js";
+import { play, setSound, soundOn } from "../sound.js";
 import { done } from "../week.js";
 import { W } from "../units.js";
 import { go, redraw } from "../nav.js";
@@ -17,7 +18,7 @@ const profile = { tab: "profile", keep: true, html() {
   return top(t("Profile")) + `<section class="me-card"><label class="photo-pick small"><img src="${p.photo || "img/avatar.webp"}" alt=""><input type="file" accept="image/*" hidden><span class="link">${t("Change photo")}</span></label><h2>${esc(S.user.name)}</h2>${local ? "" : `<small dir="ltr">${esc(S.user.email)}</small>`}</section>
     ${stats([[num(done().length), t("workouts")], [activeStreak(), t("days in a row")], [p.weight ? W(p.weight) : "–", t("weight"), "text"]])}
     ${row("edit", t("My information"), [p.goal && t(p.goal), p.level && t(p.level), p.days && count("day", p.days)].filter(Boolean).join(" · "), "#answers")}${row("food", t("Daily target"), p.target ? `${num(p.target.kcal)} ${t("kcal")} · ${num(p.target.p)}${gap}${t("g")} ${t("protein")}` : "", "#target")}${row("alert", t("Pain"), painNow().map((x) => jointName(x.joint)).join(t(", ")) || t("Nothing hurts"), "#recovery")}
-    ${row("palette", t("Look"), `${t(mode() === "light" ? "Light" : "Dark")} · ${t(COLORS.find(([id]) => id === color())?.[1] ?? "Green")}`, "#look")}${row("sliders", t("Preferences"), t("Language, units, coach and voice"), "#preferences")}${local ? row("bolt", t("Coach AI"), t(!local.key ? "Off. Add a free Gemini key" : local.refused ? "Google did not accept the key" : "On"), "#coach-ai") + row("lock", t("Your data"), t("Download or delete everything"), "#account") : row("lock", t("Account"), t("Password, your data, delete account"), "#account")}${S.user.role === "admin" ? row("shield", t("Admin"), t("Exercises, totals and reset codes"), "#admin") : ""}${row("info", t("Help and about"), t("How it works, privacy and terms"), "#info/help")}${local ? "" : btn(t("Sign out"), "logout", "ghost", "out")}`;
+    ${row("palette", t("Look"), `${t(mode() === "light" ? "Light" : "Dark")} · ${t(COLORS.find(([id]) => id === color())?.[1] ?? "Green")}`, "#look")}${row("sliders", t("Preferences"), t("Language, units, sounds and coach"), "#preferences")}${local ? row("bolt", t("Coach AI"), t(!local.key ? "Off. Add a free Gemini key" : local.refused ? "Google did not accept the key" : "On"), "#coach-ai") + row("lock", t("Your data"), t("Download or delete everything"), "#account") : row("lock", t("Account"), t("Password, your data, delete account"), "#account")}${S.user.role === "admin" ? row("shield", t("Admin"), t("Exercises, totals and reset codes"), "#admin") : ""}${row("info", t("Help and about"), t("How it works, privacy and terms"), "#info/help")}${local ? "" : btn(t("Sign out"), "logout", "ghost", "out")}`;
 }, mount(el) { el.querySelector("input[type=file]").addEventListener("change", async (e) => { const p = e.target.files[0] && (await smallPhoto(e.target.files[0])); if (p) { setProfile({ photo: p }); redraw(); } }); } };
 
 const answers = { tab: "profile", keep: true, html() {
@@ -39,12 +40,14 @@ const look = { tab: "profile", keep: true, html: () => top(t("Look")) + `<sectio
 const wear = (change) => { const now = () => { setProfile(change); setLook(change); redraw(); }; if (calm() || !document.startViewTransition) now(); else document.startViewTransition(now); };
 
 const pref = (title, html, note = "") => `<section class="card"><b>${title}</b>${html}${note ? `<small>${note}</small>` : ""}</section>`;
+const TRY = [["rest", "Rest starts"], ["over", "Rest ends"], ["set", "Set done"], ["record", "New record"], ["finish", "Workout done"], ["meal", "Meal added"], ["photo", "Photo taken"], ["water", "Water"]];
 const preferences = {
   tab: "profile", keep: true,
   html() {
     const p = S.profile;
     return top(t("Preferences")) + pref(t("Language"), chips([["ar", "العربية"], ["en", "English"]], lang, "pref-lang", "fill")) + pref(t("Weights"), chips([["kg", t("Kilograms")], ["lb", t("Pounds")]], p.unit, "pref-unit", "fill"))
       + pref(t("Coach style"), chips([["friendly", t("Friendly")], ["strict", t("Strict")], ["scientific", t("Scientific")]], p.coach, "pref-coach", "fill"), t({ strict: "Short and direct, with no excuses.", scientific: "Explains the reason behind each answer." }[p.coach] ?? "Warm and encouraging."))
+      + pref(t("Sounds"), chips([["on", t("On")], ["off", t("Off")]], soundOn() ? "on" : "off", "pref-sound", "fill") + (soundOn() ? `<small>${t("Tap one to hear it")}</small>${chips(TRY.map(([v, n]) => [v, t(n)]), "", "sound-try")}` : ""), t("For this device only."))
       + (hasVoice() ? pref(t("Voice in the squat check"), chips([["off", t("Off")], ["ar", "العربية"], ["en", "English"]], p.voice === false ? "off" : wanted(), "pref-voice", "fill"), `<span id="voice-note"></span>`) : "");
   },
   mount(el) {
@@ -92,7 +95,7 @@ export const actions = {
     const plan = ["goal", "level", "days", "equipment"].some((k) => p[k] !== old[k]), body = ["gender", "birth", "height", "weight", "goal", "days"].some((k) => p[k] !== old[k]), weight = p.weight !== old.weight;
     setProfile({ ...p, name: d.name.trim(), ...(body && { target: dailyTarget(p) }) });
     if (weight) setWeight(iso(), p.weight);
-    toast(t("Saved")); go("#profile", true);
+    toast(t("Saved"), "saved"); go("#profile", true);
     if (plan && (await ask(t("Build a new plan?"), t("Your answers changed. You see the new plan before it replaces the old one."), t("Build my plan")))) go("#new-plan");
   }),
   "pref-lang": async (v) => { if (v === lang) return; setProfile({ lang: v }); await flush(); setLook({ lang: v }); },
@@ -100,11 +103,13 @@ export const actions = {
   "look-color": (v) => wear({ color: v }),
   "pref-unit": (v, b) => { setProfile({ unit: v }); mark(v, b); },
   "pref-coach": (v) => { setProfile({ coach: v }); redraw(); },
+  "pref-sound": (v) => { setSound(v === "on"); play("saved"); redraw(); },
+  "sound-try": (v) => play(v),
   "pref-voice": (v) => { setProfile(v === "off" ? { voice: false } : { voice: true, voiceLang: v }); redraw(); if (v !== "off") saySample(); },
   "info": (v) => go("#info/" + v, true),
-  "password": (_, f) => submit(f, async (d) => { await api("POST", "auth/password", { current: d.current, password: d.password }); f.reset(); toast(t("Your password was changed")); }),
+  "password": (_, f) => submit(f, async (d) => { await api("POST", "auth/password", { current: d.current, password: d.password }); f.reset(); toast(t("Your password was changed"), "saved"); }),
   "delete-account": (_, f) => submit(f, async (d) => { if (!(await ask(t("Delete your account?"), t("Everything is deleted and cannot come back."), t("Delete my account"), { danger: true }))) return; await api("POST", "auth/delete", { password: d.password }); forget(); toast(t("Your account was deleted")); go("#welcome/1", true); }),
-  "key-save": (_, f) => submit(f, async (d) => { local.key = (await api("POST", "ai-key", { key: d.key })).key; toast(t("The coach's AI is on")); go("#coach"); }),
+  "key-save": (_, f) => submit(f, async (d) => { local.key = (await api("POST", "ai-key", { key: d.key })).key; toast(t("The coach's AI is on"), "saved"); go("#coach"); }),
   "key-remove": () => { local.key = ""; toast(t("Deleted")); redraw(); },
   "export": async () => {
     await flush();

@@ -6,6 +6,7 @@ import { avatar, bar, btn, esc, ic, iconBtn, photo, row, stats, toast, top } fro
 import { challenges, done, focus, greeting, minutes, nextUp, reminders } from "../week.js";
 import { exRow } from "./train.js";
 import { confetti, pop } from "../fx.js";
+import { play } from "../sound.js";
 
 const litres = (ml) => num(ml / 1000, 2);
 const waterText = (ml) => (ml >= WATER_GOAL ? t("{a} L. Goal reached", { a: litres(ml) }) : t("{a} of {b} L today", { a: litres(ml), b: litres(WATER_GOAL) }));
@@ -46,6 +47,7 @@ export const actions = {
     const before = recoveryOn(iso()).water, ml = setRecovery(iso(), { water: Math.min(15000, Math.max(0, before + +v)) }).water, card = document.querySelector(".water");
     if (card) { card.style.setProperty("--fill", Math.min(1, ml / WATER_GOAL)); card.querySelector("#water-text").textContent = waterText(ml); pop(card.querySelector(".glass-cup")); }
     document.dispatchEvent(new Event("recovery"));
-    if (before < WATER_GOAL && ml >= WATER_GOAL) { toast(t("Water goal reached")); confetti(); }
+    const goal = before < WATER_GOAL && ml >= WATER_GOAL; play(goal ? "record" : ml > before ? "water" : "off");
+    if (goal) { toast(t("Water goal reached")); confetti(); }
   },
 };

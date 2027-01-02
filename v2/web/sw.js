@@ -1,6 +1,6 @@
 /** Keeps the app on the device, so it opens without internet. Answers of the server are never kept here. */
 const CACHE = "fitmate-v2-1";
-const FIRST = ["./", "app.css", "boot.js", "app.js", "ar.js", "store.js", "logic.js", "i18n.js", "ui.js", "nav.js", "fx.js", "week.js", "units.js", "exercises.js", "extra.js", "library.js", "body.js", "motion.js", "workouts.js", "foods.js", "listen.js", "form-check.js", "judge.js", "model.js", "assets.js", "voice.js", "body-man.json", "body-woman.json", "motion.json", "steps.json", "steps-ar.json", "manifest.webmanifest",
+const FIRST = ["./", "app.css", "boot.js", "app.js", "ar.js", "store.js", "logic.js", "i18n.js", "ui.js", "nav.js", "fx.js", "week.js", "units.js", "exercises.js", "extra.js", "library.js", "body.js", "motion.js", "workouts.js", "foods.js", "listen.js", "form-check.js", "judge.js", "model.js", "assets.js", "voice.js", "sound.js", "body-man.json", "body-woman.json", "motion.json", "steps.json", "steps-ar.json", "manifest.webmanifest",
   ...["start", "setup", "home", "coach", "train", "library", "log", "camera", "food", "recovery", "progress", "profile", "admin"].map((s) => `screens/${s}.js`),
   "fonts/cairo-arabic-wght-normal.woff2", "fonts/inter-latin-wght-normal.woff2", "img/avatar.webp", "img/bolt.webp", "img/gym.webp", "img/dumbbell.webp", "img/coach.webp", "icons/icon-192.png"];
 /** Asks the server whether the file changed. Without this a host like GitHub Pages lets the browser mix old and new files for 10 minutes after an update. */

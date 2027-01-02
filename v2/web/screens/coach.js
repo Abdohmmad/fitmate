@@ -7,6 +7,7 @@ import { ask, btn, chips, empty, esc, ic, iconBtn, toast, top } from "../ui.js";
 import { W } from "../units.js";
 import { go, redraw } from "../nav.js";
 import { calm } from "../fx.js";
+import { play } from "../sound.js";
 import { canListen, listen } from "../listen.js";
 import { why } from "./start.js";
 import { nextSet } from "./log.js";
@@ -19,14 +20,14 @@ const down = () => scrollTo({ top: document.body.scrollHeight, behavior: calm() 
 async function tell(text) {
   text = text.trim();
   if (!text || waiting) return;
-  waiting = text;
+  waiting = text; play("sent");
   if (!location.hash.startsWith("#coach")) go("#coach"); else redraw();
   down();
   try {
     await flush(); // the coach reads the newest workouts and meals
     const { messages, memories } = await api("POST", "chat", { text, day: iso(), lang });
-    S.chat.push(...messages); S.chat = S.chat.slice(-60); S.memories = memories; save();
-  } catch (e) { if (!e.code) console.error(e); toast(why(e)); lost = text; }
+    S.chat.push(...messages); S.chat = S.chat.slice(-60); S.memories = memories; save(); play("reply");
+  } catch (e) { if (!e.code) console.error(e); toast(why(e), "wrong"); lost = text; }
   waiting = "";
   if (location.hash.startsWith("#coach")) { redraw(); down(); const box = document.querySelector(".ask input"); if (box) { box.value = lost; lost = ""; if (matchMedia("(pointer:fine)").matches) box.focus({ preventScroll: true }); } }
 }
@@ -62,14 +63,14 @@ const voice = {
 };
 function act(text, $) {
   const x = understand(text), say = (s) => { $("#state").textContent = s; };
-  if (x?.water) { setRecovery(iso(), { water: Math.min(15000, recoveryOn(iso()).water + x.water) }); return say(t("{n} ml of water logged", { n: x.water })); }
-  if (x?.sleep) { setRecovery(iso(), { sleep: x.sleep }); return say(t("Sleep logged: {h}", { h: count("hour", x.sleep) })); }
+  if (x?.water) { setRecovery(iso(), { water: Math.min(15000, recoveryOn(iso()).water + x.water) }); play("water"); return say(t("{n} ml of water logged", { n: x.water })); }
+  if (x?.sleep) { setRecovery(iso(), { sleep: x.sleep }); play("saved"); return say(t("Sleep logged: {h}", { h: count("hour", x.sleep) })); }
   if (x?.set) {
     const s = openSession(), to = s && nextSet(s);
     if (!to) return say(t(s ? "Every set is done. Add a set first" : "Start a workout first, then say your set"));
     if (x.set.kg != null) to.row.kg = Math.round(x.set.kg * 100) / 100;
     Object.assign(to.row, { reps: Math.min(2000, Math.max(1, x.set.reps)), done: true, at: Date.now(), id: to.row.id ?? uid() });
-    saveSession(s);
+    saveSession(s); play("set");
     return say(t("Logged: {name}, {set}", { name: EX[to.ex].name, set: `${to.row.kg ? W(to.row.kg) + " × " : ""}${count("rep", to.row.reps)}` }));
   }
   return tell(text);
@@ -80,11 +81,11 @@ const memories = { keep: true, html: () => top(t("What the coach remembers")) + 
   + `<form class="reply" data-submit="memory-add"><input name="fact" required maxlength="300" aria-label="${t("Add a fact")}" placeholder="${t("Add a fact")}" autocomplete="off" /><button class="btn small">${t("Add")}</button></form>${S.chat.length ? btn(t("Delete the whole chat"), "chat-clear", "danger") : ""}` };
 export const screens = { coach, voice, memories };
 
-const online = async (work) => { try { await work(); } catch (e) { toast(why(e)); } redraw(); };
+const online = async (work) => { try { await work(); } catch (e) { toast(why(e), "wrong"); } redraw(); };
 export const actions = {
   "coach-send": (_, form) => { const v = form.elements.t.value; form.reset(); tell(v); },
   "coach-ask": (v) => tell(v),
-  "memory-add": (_, f) => online(async () => { S.memories = (await api("POST", "memories", { fact: f.elements.fact.value })).memories; save(); }),
+  "memory-add": (_, f) => online(async () => { S.memories = (await api("POST", "memories", { fact: f.elements.fact.value })).memories; save(); play("saved"); }),
   "memory-remove": (v) => online(async () => { S.memories = (await api("DELETE", "memories/" + v)).memories; save(); }),
   "chat-clear": async () => { if (await ask(t("Delete the whole chat?"), t("What the coach remembers stays until you delete it."), t("Delete"), { danger: true })) online(async () => { await api("DELETE", "chat"); S.chat = []; save(); }); },
 };

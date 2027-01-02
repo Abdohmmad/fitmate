@@ -1,5 +1,6 @@
 /** Icons and small pieces shared by the screens. Icon paths come from the FitMate Figma file. */
 import { num, t } from "./i18n.js";
+import { play } from "./sound.js";
 const P = {
   next: "M9 5l7 7-7 7", check: "M4 12l5 5L20 6", back: "M15 5l-7 7 7 7", plus: "M12 5v14M5 12h14", minus: "M5 12h14",
   chat: "M4 4h16v12H9l-5 4z", send: "M3 11l18-8-8 18-2-8z", home: "M3 11l9-8 9 8v10h-6v-6H9v6H3z",
@@ -65,7 +66,7 @@ export function ask(title, text, yes, { danger = false } = {}) {
     const d = document.createElement("dialog");
     d.innerHTML = `<h2>${title}</h2>${text ? `<p class="muted">${text}</p>` : ""}<div class="two"><button class="btn alt" value="">${t("Cancel")}</button><button class="btn ${danger ? "danger" : ""}" value="1">${yes}</button></div>`;
     d.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) d.close(b.value); else if (e.target === d) d.close(""); });
-    d.addEventListener("close", () => { d.remove(); done(d.returnValue === "1"); });
+    d.addEventListener("close", () => { const yes = d.returnValue === "1"; if (yes && danger) play("gone"); d.remove(); done(yes); });
     document.body.append(d); d.showModal();
   });
 }
@@ -90,7 +91,9 @@ export function lineChart(points) {
 /** Bars. list: [{ v, label, on }] */
 export const bars = (list) => { const max = Math.max(1, ...list.map((x) => x.v)); return `<div class="bars" dir="ltr">${list.map((x) => `<div class="${x.on ? "on" : ""}"><b>${x.v || ""}</b><i style="height:${Math.max(4, (x.v / max) * 74)}px"></i><small>${x.label}</small></div>`).join("")}</div>`; };
 
-export function toast(text) {
+/** A short message. sound is a name from sound.js. */
+export function toast(text, sound) {
+  if (sound) play(sound);
   const box = document.getElementById("toast");
   box.textContent = text; box.classList.add("show");
   clearTimeout(toast.t); toast.t = setTimeout(() => box.classList.remove("show"), Math.max(2600, text.length * 60));
