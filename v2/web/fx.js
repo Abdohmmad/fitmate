@@ -20,12 +20,15 @@ export function countUp(root) {
   }
 }
 
+/** A colour of the chosen theme, for what is drawn on a canvas. paint("good") is "#bbf246" in the green one. */
+export const paint = (name) => getComputedStyle(document.documentElement).getPropertyValue("--" + name).trim();
+
 /** Confetti from a point on the screen. */
 export function confetti(x = innerWidth / 2, y = innerHeight * 0.3, count = 90) {
   if (calm()) return;
   const c = document.createElement("canvas"), g = c.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
   c.className = "confetti"; c.width = Math.ceil(innerWidth * dpr); c.height = Math.ceil(innerHeight * dpr); document.body.append(c); g.scale(dpr, dpr);
-  const colors = ["#bbf246", "#ffffff", "#7fa82f", "#ffb020", "#5ab0ff"];
+  const colors = [paint("lime"), "#ffffff", paint("fig-on"), "#ffb020", "#5ab0ff"];
   const bits = Array.from({ length: count }, (_, i) => { const a = Math.random() * 6.28, v = 160 + Math.random() * 420; return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 260, r: Math.random() * 6, w: 5 + Math.random() * 6, s: (Math.random() - 0.5) * 14, c: colors[i % 5] }; });
   let last = performance.now(), life = 0;
   const tick = (now) => {

@@ -6,7 +6,7 @@ import { btn, esc, ic, iconBtn, ring, row, squatArt, toast, top } from "../ui.js
 import { FormCheck, playRep } from "../form-check.js";
 import { Coach, hush, sayOn, sayStart } from "../voice.js";
 import { playMotion, motionData, depthChart, deeperThan } from "../motion.js";
-import { confetti, pop, buzz, calm } from "../fx.js";
+import { confetti, pop, buzz, calm, paint } from "../fx.js";
 import { go, redraw } from "../nav.js";
 import { rowsOf, setDone, stayAwake } from "./log.js";
 
@@ -28,7 +28,7 @@ const formCheck = {
       coach.update(u); // out loud: the phone is 2 to 3 metres away
       if (u.reps > reps) {
         reps = u.reps; buzz(40); pop($("#reps"));
-        if (!calm()) flash.animate([{ opacity: 0.5, background: u.tone === "bad" ? "#ff6b6b" : "#bbf246" }, { opacity: 0, background: u.tone === "bad" ? "#ff6b6b" : "#bbf246" }], { duration: 520, easing: "ease-out" });
+        if (!calm()) flash.animate([0.5, 0].map((opacity) => ({ opacity, background: u.tone === "bad" ? "#ff6b6b" : paint("good") })), { duration: 520, easing: "ease-out" });
       }
       $("#reps").textContent = u.reps; $("#time").textContent = clock(u.seconds);
       cam.className = "cam " + (u.tone || "");

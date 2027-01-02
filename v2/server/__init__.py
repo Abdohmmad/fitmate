@@ -3,7 +3,7 @@ import logging
 import mimetypes
 
 from flask import Flask, g, jsonify, request, send_from_directory
-from sqlalchemy import select
+from sqlalchemy import inspect, select, text
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -35,6 +35,7 @@ def create_app(**overrides):
         app.register_blueprint(part.bp)
     with app.app_context():
         db.create_all()
+        add_columns()
         fill_library()
         first_admin(app.config)
 
@@ -91,6 +92,13 @@ def create_app(**overrides):
         return res
 
     return app
+
+
+def add_columns():
+    """create_all() makes missing tables, not missing columns. A database from before the colour themes gets its column here."""
+    if "color" not in {c["name"] for c in inspect(db.engine).get_columns("profiles")}:
+        db.session.execute(text("ALTER TABLE profiles ADD COLUMN color VARCHAR(10) DEFAULT 'lime' NOT NULL"))
+        db.session.commit()
 
 
 def fill_library():

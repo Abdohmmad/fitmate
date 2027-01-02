@@ -21,7 +21,7 @@ import * as admin from "./screens/admin.js";
 add(start, setup, home, coach, train, library, log, camera, food, recovery, progress, profile, admin);
 
 /** The language and colours of the account win over the ones on the device. */
-const look = () => { if (S.user && (S.profile.lang !== lang || S.profile.theme !== document.documentElement.dataset.theme)) setLook({ lang: S.profile.lang, theme: S.profile.theme }); };
+const look = () => { if (!S.user) return; const { lang: l, theme, color = "lime" } = S.profile, now = document.documentElement.dataset; if (l !== lang || theme !== now.theme || color !== now.color) setLook({ lang: l, theme, color }); };
 events.addEventListener("change", () => { look(); refresh(); });
 events.addEventListener("refused", () => toast(t("One change was not accepted, so the app went back to the saved copy")));
 events.addEventListener("sign-in", () => { S.user = null; save(); if (local) return go("#welcome/1", true); toast(t("Sign in again to keep saving")); go("#login"); });

@@ -4,7 +4,9 @@ import uuid
 from pathlib import Path
 
 import pytest
+from sqlalchemy import MetaData, create_engine
 
+from server import create_app
 from server.models import User, db
 
 RULES = json.loads((Path(__file__).parent / "rules.json").read_text("utf-8"))
@@ -121,11 +123,33 @@ def test_delete_account_removes_everything(app, ali):
 def test_profile(ali):
     p = ali.state["profile"]
     assert (p["gender"], p["birth"], p["days"], p["equipment"], p["onboarded"]) == ("Man", 2003, 4, "full_gym", True)
-    assert ali.put("profile", lang="ar", unit="lb", theme="light", coach="strict", name="Ali Hassan", target=dict(kcal=2600, p=160, c=300, f=70)).status_code == 200
+    assert ali.put("profile", lang="ar", unit="lb", theme="light", color="ocean", coach="strict", name="Ali Hassan", target=dict(kcal=2600, p=160, c=300, f=70)).status_code == 200
     s = ali.state
-    assert s["user"]["name"] == "Ali Hassan" and s["profile"]["target"]["kcal"] == 2600 and s["profile"]["unit"] == "lb" and s["profile"]["weight"] == 80
-    for wrong in (dict(height=20), dict(days=9), dict(goal="Fly"), dict(weight="80"), dict(birth=2026), dict(target=dict(kcal=100, p=1, c=1, f=1)), dict(photo="http://x/y.png"), dict(name="")):
+    assert s["user"]["name"] == "Ali Hassan" and s["profile"]["target"]["kcal"] == 2600 and s["profile"]["unit"] == "lb" and s["profile"]["color"] == "ocean" and s["profile"]["weight"] == 80
+    for wrong in (dict(color="beige"), dict(height=20), dict(days=9), dict(goal="Fly"), dict(weight="80"), dict(birth=2026), dict(target=dict(kcal=100, p=1, c=1, f=1)), dict(photo="http://x/y.png"), dict(name="")):
         assert ali.put("profile", **wrong).status_code == 400, wrong
+
+
+def test_database_from_before_the_themes(tmp_path):
+    """Someone who already uses the app keeps everything and starts in the green theme."""
+    url, old = f"sqlite:///{tmp_path / 'old.db'}", MetaData()
+    for table in db.metadata.sorted_tables:
+        table.to_metadata(old)
+    profiles = old.tables["profiles"]
+    profiles.constraints = {c for c in profiles.constraints if "color IN" not in str(getattr(c, "sqltext", ""))}
+    profiles._columns.remove(profiles.c.color)
+    engine = create_engine(url)
+    old.create_all(engine)
+    with engine.begin() as c:
+        c.execute(old.tables["users"].insert(), dict(id=1, email="old@example.com", password_hash="x", full_name="Old"))
+        c.execute(profiles.insert(), dict(user_id=1, kcal=2150))
+    engine.dispose()
+    for _ in range(2):  # the second start finds the column there
+        app = create_app(TESTING=True, SQLALCHEMY_DATABASE_URI=url, GEMINI_API_KEY="", ADMIN_EMAIL="", SMTP_HOST="")
+        with app.app_context():
+            p = db.session.get(User, 1).profile
+            assert (p.color, p.theme, p.kcal) == ("lime", "dark", 2150)
+            db.engine.dispose()
 
 
 def test_split_edit_keeps_days_and_history(ali):

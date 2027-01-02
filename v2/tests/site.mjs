@@ -4,6 +4,7 @@
  */
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
@@ -12,10 +13,15 @@ import { extname, join, resolve } from "node:path";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const SITE = resolve(process.env.SITE ?? "../site"), TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".webp": "image/webp", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".mp4": "video/mp4" };
 let server, browser, B;
+const edited = {}; // path: text to add to that file, like an update of the site
 before(async () => {
   server = createServer(async (q, r) => {
     const path = decodeURIComponent(new URL(q.url, "http://x").pathname).replace(/^\/fitmate/, "");
-    try { const b = await readFile(join(SITE, path.endsWith("/") ? path + "index.html" : path)); r.writeHead(200, { "Content-Type": TYPES[extname(path)] ?? (path.endsWith("/") ? "text/html" : "application/octet-stream") }); r.end(b); } catch { r.writeHead(404); r.end(); }
+    try {
+      const b = Buffer.concat([await readFile(join(SITE, path.endsWith("/") ? path + "index.html" : path)), Buffer.from(edited[path] ?? "")]), ETag = `"${createHash("sha1").update(b).digest("hex")}"`, pages = { ETag, "Cache-Control": "max-age=600" }; // what GitHub Pages sends
+      if (q.headers["if-none-match"] === ETag) { r.writeHead(304, pages); return r.end(); }
+      r.writeHead(200, { ...pages, "Content-Type": TYPES[extname(path)] ?? (path.endsWith("/") ? "text/html" : "application/octet-stream") }); r.end(b);
+    } catch { r.writeHead(404); r.end(); }
   }).listen(0);
   B = `http://localhost:${server.address().port}/fitmate/v2/`;
   browser = await chromium.launch();
@@ -94,6 +100,14 @@ test("two open tabs keep each other's changes, and deleting removes everything",
   await join_(p, "حد تاني"); assert.equal((await store(p)).chat.length, 0); assert.deepEqual(p.wrong, []); await c.close();
 });
 
-test("version 1 is at its own address, as it was", async () => {
-  const p = await browser.newPage(); await p.goto(new URL("../", B).href); assert.match(await p.title(), /Squat Form Demo/); await p.close();
+test("an update of the site shows at the next visit, not after the 10 minutes that GitHub Pages allows", async () => {
+  const { c, p } = await visitor(); await p.waitForFunction(() => navigator.serviceWorker.ready.then(() => !!navigator.serviceWorker.controller));
+  await p.close(); edited["/v2/boot.js"] = "\nglobalThis.updated = true;";
+  try { const q = await c.newPage(); await q.goto(B); assert.equal(await q.evaluate(() => globalThis.updated), true); } finally { delete edited["/v2/boot.js"]; }
+  assert.deepEqual(p.wrong, []); await c.close();
+});
+
+test("the camera demo and version 1 are at their own addresses, as they were", async () => {
+  const p = await browser.newPage(); await p.goto(new URL("../", B).href); assert.match(await p.title(), /Squat Form Demo/);
+  await p.goto(new URL("../app/#login", B).href); await p.click("text=Try the demo without an account"); await at(p, "#home"); await p.close();
 });

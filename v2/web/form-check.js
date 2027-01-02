@@ -9,6 +9,7 @@ import { bigFile, SIZES } from "./assets.js";
 import { SqModel, LM } from "./model.js";
 import { RepJudge } from "./judge.js";
 import { t } from "./i18n.js";
+import { paint } from "./fx.js";
 
 const at = (path) => new URL("./" + path, import.meta.url).href;
 const POSE_MODEL = "models/pose_landmarker_full.task";
@@ -17,7 +18,7 @@ const BONES = [
   [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32],
 ];
 const JOINTS = [LM.LSH, LM.RSH, LM.LHIP, LM.RHIP, LM.LK, LM.RK, LM.LA, LM.RA];
-const LIME = "#bbf246", RED = "#ff6b6b";
+const RED = "#ff6b6b"; // wrong is red and correct is --good in every theme
 
 const HINTS = {
   wait: t("Stand tall and still to start"),
@@ -75,6 +76,7 @@ export class FormCheck {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.onUpdate = onUpdate;
+    this.good = paint("good");
     this.facing = "user";
     this.reps = []; this.missed = [];
     this.running = false; this.stopped = false;
@@ -215,7 +217,7 @@ export class FormCheck {
     ctx.drawImage(v, W / 2 - cx * scale, top, vw * scale, vh * scale);
     ctx.restore();
     if (lms) {
-      drawSkeleton(ctx, (i) => [X(lms[i].x), Y(lms[i].y)], this.verdict === "bad" ? RED : LIME,
+      drawSkeleton(ctx, (i) => [X(lms[i].x), Y(lms[i].y)], this.verdict === "bad" ? RED : this.good,
         Math.max(3, W / 130), (i) => (lms[i].visibility ?? 1) >= 0.35);
     }
   }
@@ -257,7 +259,7 @@ export function playRep(canvas, rep) {
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   const k = Math.min((W * 0.8) / (x1 - x0 || 1), (H * 0.82) / (y1 - y0 || 1));
-  const color = rep.result === "bad" ? RED : LIME;
+  const color = rep.result === "bad" ? RED : paint("good"), head = paint("fig");
   const length = f.at(-1).t - f[0].t + 500; // a short pause before it repeats
   const t0 = performance.now();
   let raf;
@@ -271,7 +273,7 @@ export function playRep(canvas, rep) {
       return [W / 2 + (rep.mirror ? -dx : dx), H / 2 + (cur.p[i][1] - (y0 + y1) / 2) * k];
     };
     ctx.clearRect(0, 0, W, H);
-    ctx.beginPath(); ctx.arc(...P(0), k * 0.035, 0, 7); ctx.fillStyle = "#55643f"; ctx.fill();
+    ctx.beginPath(); ctx.arc(...P(0), k * 0.035, 0, 7); ctx.fillStyle = head; ctx.fill();
     drawSkeleton(ctx, P, color, Math.max(3, W / 150));
     if (!still) raf = requestAnimationFrame(frame);
   };

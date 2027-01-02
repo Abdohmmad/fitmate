@@ -143,6 +143,19 @@ describe("FitMate in the browser", { concurrency: 4 }, () => {
     assert.deepEqual(p.wrong, []); await c.close();
   });
 
+  test("a theme changes the whole app, is there after a reload, and follows the account", async () => {
+    const { c, p, call } = await person({ lang: "en" }), now = () => p.evaluate(() => { const s = getComputedStyle(document.documentElement), x = (q) => getComputedStyle(document.querySelector(q)).backgroundColor; return { ...document.documentElement.dataset, bg: s.getPropertyValue("--bg").trim(), page: x("body"), tab: x("#tabs"), bar: document.querySelector("meta[name=theme-color]").content }; });
+    await p.goto(B + "#profile"); const green = await now(); await p.click("[data-go='#look']"); await at(p, "#look");
+    await p.click("[data-act=look-color][data-v=ocean]"); await p.waitForFunction(() => document.querySelector("[data-v=ocean]").getAttribute("aria-pressed") === "true"); const blue = await now();
+    assert.equal(blue.color, "ocean"); for (const k of ["page", "tab", "bar"]) assert.notEqual(blue[k], green[k], k);
+    await p.click("[data-act=look-mode][data-v=light]"); await p.waitForFunction(() => document.querySelector("[data-v=light]").getAttribute("aria-pressed") === "true"); const light = await now();
+    assert.equal(light.theme, "light"); assert.equal(light.bar, light.bg); assert.notEqual(light.page, blue.page);
+    await sent(p); const { profile } = await call("GET", "state"); assert.deepEqual([profile.color, profile.theme], ["ocean", "light"]);
+    await p.reload(); await p.waitForSelector(".swatch"); assert.deepEqual(await now(), light);
+    await p.evaluate(() => localStorage.clear()); await p.goto(B + "?again#home"); await p.waitForFunction(() => document.documentElement.dataset.color === "ocean" && document.documentElement.dataset.theme === "light");
+    assert.deepEqual(p.wrong, []); await c.close();
+  });
+
   test("the admin sees numbers and edits an exercise, others cannot", async () => {
     const { c, p, call } = await person({ plan: false, lang: "en" });
     await p.goto(B + "#login"); await p.fill("[name=email]", "admin@example.com"); await p.fill("[name=password]", "admin-pass-1"); await p.click("form .btn"); await p.waitForFunction(() => !location.hash.startsWith("#login"));
@@ -150,7 +163,7 @@ describe("FitMate in the browser", { concurrency: 4 }, () => {
     const other = await person(); assert.equal((await other.call("GET", "admin/stats")).ok, false); await other.p.goto(B + "#admin"); await other.p.waitForFunction(() => !location.hash.startsWith("#admin")); await other.c.close();
   });
 
-  const SCREENS = "home today split edit-plan edit-day/6 explore training/home-full history library exercise/squat exercise/plank dataset coach voice memories diary add-food food-item/egg meal-camera manual meals recipe/chicken-rice shopping target recovery pain pain-history progress checks weight report/0 badges muscle-map profile answers preferences account info/help info/about form-check/squat".split(" ");
+  const SCREENS = "home today split edit-plan edit-day/6 explore training/home-full history library exercise/squat exercise/plank dataset coach voice memories diary add-food food-item/egg meal-camera manual meals recipe/chicken-rice shopping target recovery pain pain-history progress checks weight report/0 badges muscle-map profile answers look preferences account info/help info/about form-check/squat".split(" ");
   for (const [name, o] of Object.entries({ "small phone, Arabic": { w: 320, h: 568 }, "phone, English, light": { w: 390, h: 844, lang: "en", theme: "light" }, "tablet, Arabic, light": { w: 820, h: 1180, theme: "light" }, "laptop, English": { w: 1366, h: 768, lang: "en" } }))
     test(`every screen fits: ${name}`, async () => {
       const { c, p } = await person(o), bad = [];

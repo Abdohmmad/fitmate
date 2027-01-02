@@ -17,6 +17,7 @@ Time = db.DateTime(timezone=True)
 GOALS = ("Build muscle", "Lose fat", "Get stronger", "Stay fit")
 LEVELS = ("Beginner", "Intermediate", "Advanced")
 EQUIPMENT = ("full_gym", "dumbbells", "bodyweight")
+COLORS = ("lime", "ocean", "violet", "orange", "rose", "mono")  # the themes in web/app.css
 JOINTS = ("knee", "hip", "lower_back", "shoulder", "elbow", "wrist", "ankle", "neck")
 SLOTS = ("Breakfast", "Lunch", "Dinner", "Snack")
 GROUPS = ("Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Full body", "Cardio", "Stretching")
@@ -98,6 +99,7 @@ class Profile(db.Model):
     language = C(Str(2), nullable=False, default="ar")
     weight_unit = C(Str(2), nullable=False, default="kg")
     theme = C(Str(5), nullable=False, default="dark")
+    color = C(Str(10), nullable=False, default="lime")
     coach_personality = C(Str(10), nullable=False, default="friendly")
     voice_on = C(Bool, nullable=False, default=True)
     voice_language = C(Str(2), nullable=False, default="ar")
@@ -105,7 +107,7 @@ class Profile(db.Model):
     onboarded = C(Bool, nullable=False, default=False)
     __table_args__ = (
         one_of("gender", ("Man", "Woman")), one_of("goal", GOALS), one_of("level", LEVELS), one_of("equipment", EQUIPMENT),
-        one_of("language", ("ar", "en")), one_of("voice_language", ("ar", "en")), one_of("weight_unit", ("kg", "lb")), one_of("theme", ("dark", "light")),
+        one_of("language", ("ar", "en")), one_of("voice_language", ("ar", "en")), one_of("weight_unit", ("kg", "lb")), one_of("theme", ("dark", "light")), one_of("color", COLORS),
         one_of("coach_personality", ("friendly", "strict", "scientific")), Check("days_per_week BETWEEN 1 AND 7"),
         Check("height_cm BETWEEN 100 AND 250"), Check("weight_kg BETWEEN 25 AND 350"), Check("birth_year BETWEEN 1900 AND 2100"),
     )

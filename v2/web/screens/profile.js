@@ -3,6 +3,7 @@ import { S, activeStreak, api, flush, forget, local, painNow, setProfile, setWei
 import { dailyTarget, iso } from "../logic.js";
 import { count, lang, num, setLook, t, gap } from "../i18n.js";
 import { ask, btn, chips, esc, field, ic, row, select, stats, toast, top } from "../ui.js";
+import { calm } from "../fx.js";
 import { done } from "../week.js";
 import { W } from "../units.js";
 import { go, redraw } from "../nav.js";
@@ -16,7 +17,7 @@ const profile = { tab: "profile", keep: true, html() {
   return top(t("Profile")) + `<section class="me-card"><label class="photo-pick small"><img src="${p.photo || "img/avatar.webp"}" alt=""><input type="file" accept="image/*" hidden><span class="link">${t("Change photo")}</span></label><h2>${esc(S.user.name)}</h2>${local ? "" : `<small dir="ltr">${esc(S.user.email)}</small>`}</section>
     ${stats([[num(done().length), t("workouts")], [activeStreak(), t("days in a row")], [p.weight ? W(p.weight) : "–", t("weight"), "text"]])}
     ${row("edit", t("My information"), [p.goal && t(p.goal), p.level && t(p.level), p.days && count("day", p.days)].filter(Boolean).join(" · "), "#answers")}${row("food", t("Daily target"), p.target ? `${num(p.target.kcal)} ${t("kcal")} · ${num(p.target.p)}${gap}${t("g")} ${t("protein")}` : "", "#target")}${row("alert", t("Pain"), painNow().map((x) => jointName(x.joint)).join(t(", ")) || t("Nothing hurts"), "#recovery")}
-    ${row("sliders", t("Preferences"), t("Language, colours, units, coach and voice"), "#preferences")}${local ? row("bolt", t("Coach AI"), t(!local.key ? "Off. Add a free Gemini key" : local.refused ? "Google did not accept the key" : "On"), "#coach-ai") + row("lock", t("Your data"), t("Download or delete everything"), "#account") : row("lock", t("Account"), t("Password, your data, delete account"), "#account")}${S.user.role === "admin" ? row("shield", t("Admin"), t("Exercises, totals and reset codes"), "#admin") : ""}${row("info", t("Help and about"), t("How it works, privacy and terms"), "#info/help")}${local ? "" : btn(t("Sign out"), "logout", "ghost", "out")}`;
+    ${row("palette", t("Look"), `${t(mode() === "light" ? "Light" : "Dark")} · ${t(COLORS.find(([id]) => id === color())?.[1] ?? "Green")}`, "#look")}${row("sliders", t("Preferences"), t("Language, units, coach and voice"), "#preferences")}${local ? row("bolt", t("Coach AI"), t(!local.key ? "Off. Add a free Gemini key" : local.refused ? "Google did not accept the key" : "On"), "#coach-ai") + row("lock", t("Your data"), t("Download or delete everything"), "#account") : row("lock", t("Account"), t("Password, your data, delete account"), "#account")}${S.user.role === "admin" ? row("shield", t("Admin"), t("Exercises, totals and reset codes"), "#admin") : ""}${row("info", t("Help and about"), t("How it works, privacy and terms"), "#info/help")}${local ? "" : btn(t("Sign out"), "logout", "ghost", "out")}`;
 }, mount(el) { el.querySelector("input[type=file]").addEventListener("change", async (e) => { const p = e.target.files[0] && (await smallPhoto(e.target.files[0])); if (p) { setProfile({ photo: p }); redraw(); } }); } };
 
 const answers = { tab: "profile", keep: true, html() {
@@ -26,12 +27,23 @@ const answers = { tab: "profile", keep: true, html() {
     <small class="center">${t("Your daily calories are worked out again when you save. Your plan stays until you build a new one.")}</small>`;
 } };
 
+/** The themes of app.css. Each picture is a small app in its own colours: the attributes on it are the ones the page has. */
+const COLORS = [["lime", "Green"], ["ocean", "Blue"], ["violet", "Purple"], ["orange", "Orange"], ["rose", "Pink"], ["mono", "Black and white"]];
+const mode = () => document.documentElement.dataset.theme, color = () => document.documentElement.dataset.color;
+const MINI = `<span class="mini-app" aria-hidden="true"><i class="m-top"></i><span class="m-card"><i></i><i></i><i class="m-btn"></i></span><span class="m-duo"><i class="m-bar"></i><i class="m-bar"></i></span><span class="m-tabs"><i></i><i></i><i></i><i></i></span></span>`;
+const swatch = (kind, v, name, on, look) => `<button class="swatch ${on ? "on" : ""}" data-act="look-${kind}" data-v="${v}" aria-pressed="${on}"><span class="swatch-pic" data-theme="${look.theme}" data-color="${look.color}">${MINI}</span><b>${on ? ic("check", 18) : ""}${t(name)}</b></button>`;
+const look = { tab: "profile", keep: true, html: () => top(t("Look")) + `<section class="card"><h2>${t("Dark or light")}</h2><div class="swatches two">${[["dark", "Dark"], ["light", "Light"]].map(([v, n]) => swatch("mode", v, n, v === mode(), { theme: v, color: color() })).join("")}</div></section>
+  <section class="card"><h2>${t("Theme")}</h2><div class="swatches">${COLORS.map(([v, n]) => swatch("color", v, n, v === color(), { theme: mode(), color: v })).join("")}</div></section>
+  <small class="center">${t("The theme changes every screen. In the squat check, red always means wrong.")}</small>` };
+/** Changes the whole page at once, with a short fade where the browser can do it. */
+const wear = (change) => { const now = () => { setProfile(change); setLook(change); redraw(); }; if (calm() || !document.startViewTransition) now(); else document.startViewTransition(now); };
+
 const pref = (title, html, note = "") => `<section class="card"><b>${title}</b>${html}${note ? `<small>${note}</small>` : ""}</section>`;
 const preferences = {
   tab: "profile", keep: true,
   html() {
     const p = S.profile;
-    return top(t("Preferences")) + pref(t("Language"), chips([["ar", "العربية"], ["en", "English"]], lang, "pref-lang", "fill")) + pref(t("Colours"), chips([["dark", t("Dark")], ["light", t("Light")]], document.documentElement.dataset.theme, "pref-theme", "fill")) + pref(t("Weights"), chips([["kg", t("Kilograms")], ["lb", t("Pounds")]], p.unit, "pref-unit", "fill"))
+    return top(t("Preferences")) + pref(t("Language"), chips([["ar", "العربية"], ["en", "English"]], lang, "pref-lang", "fill")) + pref(t("Weights"), chips([["kg", t("Kilograms")], ["lb", t("Pounds")]], p.unit, "pref-unit", "fill"))
       + pref(t("Coach style"), chips([["friendly", t("Friendly")], ["strict", t("Strict")], ["scientific", t("Scientific")]], p.coach, "pref-coach", "fill"), t({ strict: "Short and direct, with no excuses.", scientific: "Explains the reason behind each answer." }[p.coach] ?? "Warm and encouraging."))
       + (hasVoice() ? pref(t("Voice in the squat check"), chips([["off", t("Off")], ["ar", "العربية"], ["en", "English"]], p.voice === false ? "off" : wanted(), "pref-voice", "fill"), `<span id="voice-note"></span>`) : "");
   },
@@ -70,7 +82,7 @@ const info = { guest: true, setup: true, html(k) {
   const [title, list] = INFO[id];
   return top(t(title)) + tabs + list.map(([q, x]) => `<section class="card" style="gap:4px"><b>${t(q)}</b><p class="muted">${t(x)}</p></section>`).join("") + (id === "help" && S.user ? btn(t("Ask the coach"), "#coach", "", "chat") : "");
 } };
-export const screens = { profile, answers, preferences, account, info, "coach-ai": coachAi };
+export const screens = { profile, answers, look, preferences, account, info, "coach-ai": coachAi };
 
 const mark = (v, b) => { for (const c of b.parentElement.children) { c.classList.toggle("on", c === b); c.setAttribute("aria-pressed", c === b); } };
 const leave = () => { forget(); go("#login", true); };
@@ -84,7 +96,8 @@ export const actions = {
     if (plan && (await ask(t("Build a new plan?"), t("Your answers changed. You see the new plan before it replaces the old one."), t("Build my plan")))) go("#new-plan");
   }),
   "pref-lang": async (v) => { if (v === lang) return; setProfile({ lang: v }); await flush(); setLook({ lang: v }); },
-  "pref-theme": (v, b) => { setProfile({ theme: v }); setLook({ theme: v }); mark(v, b); },
+  "look-mode": (v) => wear({ theme: v }),
+  "look-color": (v) => wear({ color: v }),
   "pref-unit": (v, b) => { setProfile({ unit: v }); mark(v, b); },
   "pref-coach": (v) => { setProfile({ coach: v }); redraw(); },
   "pref-voice": (v) => { setProfile(v === "off" ? { voice: false } : { voice: true, voiceLang: v }); redraw(); if (v !== "off") saySample(); },

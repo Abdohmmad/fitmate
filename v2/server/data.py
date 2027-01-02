@@ -10,7 +10,7 @@ from sqlalchemy import delete, func, select
 
 from .common import ApiError, as_day, as_id, as_time, bad, body, choice, ms, number, ok, rows, signed_in, string
 from .coach import memories, message_json
-from .models import (EQUIPMENT, GOALS, JOINTS, LEVELS, SLOTS, BodyWeight, ChatMessage, Exercise, FormCheck, Injury, Meal, MealItem, RecoveryLog,
+from .models import (COLORS, EQUIPMENT, GOALS, JOINTS, LEVELS, SLOTS, BodyWeight, ChatMessage, Exercise, FormCheck, Injury, Meal, MealItem, RecoveryLog,
                      SessionExercise, ShoppingItem, Split, SplitDay, SplitExercise, WorkoutSession, WorkoutSet, db, now)
 from .auth import who
 
@@ -42,7 +42,7 @@ def known_exercises(ids):
 # ---------- to JSON ----------
 def profile_json(p):
     return dict(gender=p.gender, birth=p.birth_year, height=p.height_cm, weight=p.weight_kg, goal=p.goal, level=p.level, days=p.days_per_week, equipment=p.equipment,
-                target=dict(kcal=p.kcal, p=p.protein_g, c=p.carbs_g, f=p.fat_g) if p.kcal else None, lang=p.language, unit=p.weight_unit, theme=p.theme,
+                target=dict(kcal=p.kcal, p=p.protein_g, c=p.carbs_g, f=p.fat_g) if p.kcal else None, lang=p.language, unit=p.weight_unit, theme=p.theme, color=p.color,
                 coach=p.coach_personality, voice=p.voice_on, voiceLang=p.voice_language, photo=p.photo, onboarded=p.onboarded)
 
 
@@ -115,7 +115,7 @@ def save_profile():
         ("goal", "goal", lambda: choice(d, "goal", GOALS)), ("level", "level", lambda: choice(d, "level", LEVELS)),
         ("days", "days_per_week", lambda: number(d, "days", 1, 7, whole=True)), ("equipment", "equipment", lambda: choice(d, "equipment", EQUIPMENT)),
         ("lang", "language", lambda: choice(d, "lang", ("ar", "en"), p.language)), ("unit", "weight_unit", lambda: choice(d, "unit", ("kg", "lb"), p.weight_unit)),
-        ("theme", "theme", lambda: choice(d, "theme", ("dark", "light"), p.theme)), ("coach", "coach_personality", lambda: choice(d, "coach", ("friendly", "strict", "scientific"), p.coach_personality)),
+        ("theme", "theme", lambda: choice(d, "theme", ("dark", "light"), p.theme)), ("color", "color", lambda: choice(d, "color", COLORS, p.color)), ("coach", "coach_personality", lambda: choice(d, "coach", ("friendly", "strict", "scientific"), p.coach_personality)),
         ("voice", "voice_on", lambda: bool(d["voice"])), ("voiceLang", "voice_language", lambda: choice(d, "voiceLang", ("ar", "en"), p.voice_language)),
         ("onboarded", "onboarded", lambda: bool(d["onboarded"])),
     ):

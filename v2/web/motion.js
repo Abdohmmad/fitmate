@@ -3,6 +3,7 @@
  * drawn on a plain canvas: drag to turn it.
  */
 import { t as say } from "./i18n.js";
+import { paint } from "./fx.js";
 
 let file = null;
 export const motionData = () => (file ??= fetch(new URL("./motion.json", import.meta.url)).then((r) => { if (!r.ok) throw new Error("motion.json " + r.status); return r.json(); }).catch((e) => { file = null; throw e; }));
@@ -34,7 +35,8 @@ export const CLIPS = {
 
 const mix = (a, b, t) => a + (b - a) * t;
 const shade = (a, b, t) => `rgb(${a.map((v, i) => Math.round(mix(v, b[i], t))).join()})`;
-const OLIVE = [85, 100, 63], DARK = [40, 49, 31], WORK = [150, 196, 58], RED = [255, 107, 107];
+const rgb = (name) => [1, 3, 5].map((i) => parseInt(paint(name).slice(i, i + 2), 16));
+const RED = [255, 107, 107], BLACK = [0, 0, 0];
 
 /**
  * Plays a clip. options: mode, interactive (drag to turn), small (a thumbnail), frame (0..1: a still pose),
@@ -42,6 +44,7 @@ const OLIVE = [85, 100, 63], DARK = [40, 49, 31], WORK = [150, 196, 58], RED = [
  */
 export function playMotion(canvas, id, { mode = "Correct", interactive = false, small = false, frame = null, onAngle } = {}) {
   const C = CLIPS[id], ctx = canvas.getContext("2d"), calm = still();
+  const OLIVE = rgb("fig"), DARK = rgb("fig-2"), WORK = rgb("fig-on"), LIT = rgb("lit").join(), GOOD = paint("good");
   let data = null, at = {}, bottom = 24, raf = 0, last = 0, clock = 0, stopped = false, visible = true;
   let yaw = C.yaw, pitch = 0.16, spin = 0, touched = false, drag = null, playing = !calm, speed = 1, shown = "", blend = 1, from = null, pose = null;
 
@@ -95,7 +98,7 @@ export function playMotion(canvas, id, { mode = "Correct", interactive = false, 
 
     // floor
     const zc = C.bench ? (P[11][2] + P[27][2]) / 2 : 0;
-    if (!small) for (const r of [0.35, 0.65, 0.95]) poly(Array.from({ length: 49 }, (_, i) => V([Math.cos(i * Math.PI / 24) * r, 0, zc + Math.sin(i * Math.PI / 24) * r])), null, `rgba(187,242,70,${0.2 - r * 0.15})`, dpr);
+    if (!small) for (const r of [0.35, 0.65, 0.95]) poly(Array.from({ length: 49 }, (_, i) => V([Math.cos(i * Math.PI / 24) * r, 0, zc + Math.sin(i * Math.PI / 24) * r])), null, `rgba(${LIT},${0.2 - r * 0.15})`, dpr);
     const move = (p) => (C.bench ? [p[0], p[1], p[2] - zc] : p); // turn the bench around its own middle
     if (C.bench) for (const j in P) Q[j] = V(move(P[j]));
 
@@ -106,13 +109,13 @@ export function playMotion(canvas, id, { mode = "Correct", interactive = false, 
     const parts = [];
     for (const side of [-1, 1]) for (const [x, r] of [[0.62, 0.21], [0.67, 0.21]]) {
       const c = B(side * x);
-      parts.push([c[2], () => { const ring = Array.from({ length: 33 }, (_, i) => B(side * x, Math.cos(i * Math.PI / 16) * r, Math.sin(i * Math.PI / 16) * r)); poly(ring, "#20271a", "#5d6d45", 1.5 * dpr); poly([c, c], null, "#bbf246", 5 * dpr); }]);
+      parts.push([c[2], () => { const ring = Array.from({ length: 33 }, (_, i) => B(side * x, Math.cos(i * Math.PI / 16) * r, Math.sin(i * Math.PI / 16) * r)); poly(ring, shade(DARK, BLACK, 0.2), shade(OLIVE, OLIVE, 0), 1.5 * dpr); poly([c, c], null, `rgb(${LIT})`, 5 * dpr); }]);
     }
     parts.push([B(0)[2] + (id === "squat" ? 0.02 : -0.05), () => poly([B(-0.8), B(0.8)], null, "#c9d1bd", Math.max(2, 0.026 * s))]);
 
     if (C.bench) {
       const y = P[11][1] + 0.1, z0 = P[11][2] + 0.32, z1 = P[23][2] - 0.1, top = [[-0.15, y, z0], [0.15, y, z0], [0.15, y, z1], [-0.15, y, z1]].map((p) => V(move(p)));
-      parts.push([9, () => { for (const z of [z0 - 0.12, z1 + 0.12]) for (const x of [-0.1, 0.1]) poly([V(move([x, y, z])), V(move([x, 0, z]))], null, "#333d28", 0.035 * s); poly(top, "#2b3421", "#46543a", 0.05 * s); }]);
+      parts.push([9, () => { for (const z of [z0 - 0.12, z1 + 0.12]) for (const x of [-0.1, 0.1]) poly([V(move([x, y, z])), V(move([x, 0, z]))], null, shade(DARK, OLIVE, 0.25), 0.035 * s); poly(top, shade(DARK, OLIVE, 0.07), shade(DARK, OLIVE, 0.67), 0.05 * s); }]);
     }
     // body
     const pulse = 0.55 + 0.45 * Math.sin((clock % 1) * Math.PI);
@@ -131,13 +134,13 @@ export function playMotion(canvas, id, { mode = "Correct", interactive = false, 
     // the skeleton the camera sees, like the drawing in the design
     if (!small) {
       ctx.globalAlpha = 0.95;
-      for (const [a, b] of LINES) poly([Q[a], Q[b]], null, bad.includes(a) || bad.includes(b) ? "#ff6b6b" : "#bbf246", 2.6 * dpr);
-      for (const j of DOTS) { ctx.beginPath(); ctx.arc(Q[j][0], Q[j][1], (bad.includes(j) ? 6 : 3.6) * dpr, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 2 * dpr; ctx.strokeStyle = bad.includes(j) ? "#ff6b6b" : "#bbf246"; ctx.stroke(); }
+      for (const [a, b] of LINES) poly([Q[a], Q[b]], null, bad.includes(a) || bad.includes(b) ? "#ff6b6b" : GOOD, 2.6 * dpr);
+      for (const j of DOTS) { ctx.beginPath(); ctx.arc(Q[j][0], Q[j][1], (bad.includes(j) ? 6 : 3.6) * dpr, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 2 * dpr; ctx.strokeStyle = bad.includes(j) ? "#ff6b6b" : GOOD; ctx.stroke(); }
       ctx.globalAlpha = 1;
     }
     if (onAngle) {
       const [name, a, b, c] = C.angle, u = P[a].map((v, i) => v - P[b][i]), v = P[c].map((w, i) => w - P[b][i]);
-      const text = `${name} ${Math.round((Math.acos(Math.min(1, Math.max(-1, u.reduce((q, w, i) => q + w * v[i], 0) / (Math.hypot(...u) * Math.hypot(...v))))) * 180) / Math.PI)}°`;
+      const text = `${say(name)} ${Math.round((Math.acos(Math.min(1, Math.max(-1, u.reduce((q, w, i) => q + w * v[i], 0) / (Math.hypot(...u) * Math.hypot(...v))))) * 180) / Math.PI)}°`;
       if (text !== shown) onAngle((shown = text));
     }
   }

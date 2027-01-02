@@ -33,10 +33,12 @@ const LOCALE = ar ? "ar-EG-u-nu-latn" : "en-GB";
 export const date = (d, options) => d.toLocaleDateString(LOCALE, options);
 export const dayName = (d, long) => date(d, { weekday: long ? "long" : "short" });
 
-/** Language and colours are needed before sign in, so they are also kept on the device. */
+/** Language, dark or light, and the colour theme are needed before sign in, so they are also kept on the device. */
 export function setLook(change) {
-  const old = { lang, theme: root.dataset.theme }, look = { ...old, ...change };
+  const { theme, color } = root.dataset, old = { lang, theme, color }, look = { ...old, ...change };
+  Object.assign(root.dataset, { theme: look.theme, color: look.color });
+  look.bar = getComputedStyle(root).getPropertyValue("--bg").trim();
+  document.querySelector("meta[name=theme-color]").content = look.bar;
   try { localStorage.setItem("fitmate-look", JSON.stringify(look)); } catch { /* private mode */ }
   if (look.lang !== old.lang) location.reload();
-  else if (look.theme !== old.theme) { root.dataset.theme = look.theme; document.querySelector("meta[name=theme-color]").content = look.theme === "light" ? "#f5f7f1" : "#121417"; }
 }

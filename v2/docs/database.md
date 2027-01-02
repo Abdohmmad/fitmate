@@ -134,6 +134,7 @@ erDiagram
     varchar language
     varchar weight_unit
     varchar theme
+    varchar color
     varchar coach_personality
     boolean voice_on
     varchar voice_language

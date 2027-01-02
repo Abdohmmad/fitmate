@@ -34,7 +34,7 @@ const home = {
       <aside class="stack"><section class="card live"><div class="between"><h2>${t("Your coach")}</h2><button class="link" data-go="#coach">${t("Open the chat")}</button></div><p>${last ? esc(last.text.length > 150 ? last.text.slice(0, 150) + "…" : last.text) : t("Ask me about your training, food, sleep or anything that hurts.")}</p>
         <form class="reply" data-submit="coach-send"><input name="t" maxlength="1000" aria-label="${t("Write to your coach")}" placeholder="${t("Write to your coach")}" autocomplete="off" /><button class="ibtn sq pri" aria-label="${t("Send")}">${ic("send")}</button></form></section>
         ${row("camera", t("Squat check"), t("The camera counts and corrects every rep"), "#form-check")}
-        <button class="weekly" data-go="#badges"><span>${t("This week")}<small>${t("{a} of {b} workouts", { a: Math.min(week[2], 99), b: week[3] })}</small></span>${photo("bolt", "", "float")}</button>
+        <button class="weekly" data-go="#badges"><span>${t("This week")}<small>${t("{a} of {b} workouts", { a: Math.min(week[2], 99), b: week[3] })}</small></span><span class="glyph float">${photo("bolt")}</span></button>
         ${done().length ? row("clock", t("Workout history"), count("workout", done().length), "#history") : row("search", t("Exercise library"), t("How to do each exercise, with pictures and videos"), "#library")}</aside></div>`;
   },
 };

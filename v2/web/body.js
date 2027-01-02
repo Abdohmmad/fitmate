@@ -52,7 +52,7 @@ export const worked = (id) => { const w = EX[id].work; if (!w?.main.length) retu
 
 /* ---------- the map ---------- */
 let picked = "Quads", mode = "plan";
-const LEVEL = { good: [t("Well trained"), "var(--lime)"], some: [t("Average"), "var(--amber)"], low: [t("Needs work"), "var(--red)"], none: [t("None yet"), "var(--body)"] };
+const LEVEL = { good: [t("Well trained"), "var(--well)"], some: [t("Average"), "var(--amber)"], low: [t("Needs work"), "var(--red)"], none: [t("None yet"), "var(--body)"] };
 const level = (n) => (n >= 10 ? "good" : n >= 5 ? "some" : n > 0 ? "low" : "none");
 const n1 = (n) => +n.toFixed(1);
 const ADVICE = { good: t("Enough sets for this week. Keep it here."), some: t("A good start. A few more sets would help it grow."), low: t("This muscle gets little work. Add an exercise for it."), none: t("Nothing here yet this week.") };
@@ -87,7 +87,7 @@ export const muscleMap = {
       for (const p of el.querySelectorAll(".face .m")) { p.style.setProperty("--c", LEVEL[level(sets[p.dataset.m]?.[mode] ?? 0)][1]); p.classList.toggle("on", p.dataset.m === picked); }
       for (const c of el.querySelectorAll("#names .chip")) { const on = c.dataset.m === picked; c.classList.toggle("on", on); c.setAttribute("aria-pressed", on); if (on) names.scrollTo({ left: c.offsetLeft - (names.clientWidth - c.offsetWidth) / 2, behavior: calm() ? "auto" : "smooth" }); }
       const s = sets[picked] ?? { plan: 0, done: 0 }, lv = level(s[mode]), all = visible(), list = all.filter(([, e]) => e.work.main.includes(picked)).concat(all.filter(([, e]) => !e.lib && e.work.help.includes(picked))).slice(0, 10);
-      $("#muscle").innerHTML = `<div class="between"><h2>${t(picked)}</h2><span class="tag" style="background:none;border:1px solid ${LEVEL[lv][1]};color:${lv === "none" ? "var(--muted)" : lv === "good" ? "var(--ink-lime)" : LEVEL[lv][1]}">${LEVEL[lv][0]}</span></div><p class="muted">${t(MUSCLES[picked][2])}</p>
+      $("#muscle").innerHTML = `<div class="between"><h2>${t(picked)}</h2><span class="tag" style="background:none;border:1px solid ${LEVEL[lv][1]};color:${lv === "none" ? "var(--muted)" : lv === "good" ? "var(--ink-well)" : LEVEL[lv][1]}">${LEVEL[lv][0]}</span></div><p class="muted">${t(MUSCLES[picked][2])}</p>
         <div class="between"><small>${t("{a} of {b} planned sets done this week", { a: n1(s.done), b: n1(s.plan) })}</small></div><div class="bar"><i style="width:${s.plan ? Math.min(100, (s.done / s.plan) * 100) : 0}%"></i></div><p>${ADVICE[lv]}</p>
         <div class="reel">${list.map(([id, e]) => `<button data-go="#exercise/${id}">${photo(e.pic)}<b>${e.name}</b><small>${t(e.work.main.includes(picked) ? "Main muscle" : "Helps")}</small></button>`).join("")}</div>
         <button class="btn alt" data-go="#library/muscle/${encodeURIComponent(picked)}">${ic("search", 18)}${t("All exercises for this muscle")}</button>`;
