@@ -1,0 +1,46 @@
+{
+ "data": {
+  "n_sequences": 164,
+  "n_correct": 153,
+  "n_incorrect": 11
+ },
+ "copies_removed": 7,
+ "always_correct": 0.9329,
+ "rule_only": {
+  "n": 164,
+  "accuracy": 0.9695,
+  "wrong_found": "11/11",
+  "false_alarms": "5/153",
+  "auc": 0.9837
+ },
+ "model_runs": [
+  {
+   "n": 164,
+   "accuracy": 0.9817,
+   "wrong_found": "10/11",
+   "false_alarms": "2/153",
+   "auc": 0.9976
+  },
+  {
+   "n": 164,
+   "accuracy": 0.9695,
+   "wrong_found": "9/11",
+   "false_alarms": "3/153",
+   "auc": 0.9952
+  },
+  {
+   "n": 164,
+   "accuracy": 0.9878,
+   "wrong_found": "11/11",
+   "false_alarms": "2/153",
+   "auc": 0.997
+  }
+ ],
+ "live_like_windows": {
+  "n": 8161,
+  "accuracy": 0.9969,
+  "wrong_found": "3054/3072",
+  "false_alarms": "7/5089",
+  "auc": 1.0
+ }
+}

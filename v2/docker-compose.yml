@@ -1,0 +1,28 @@
+# FitMate with PostgreSQL:  docker compose up --build
+services:
+  app:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      DATABASE_URL: postgresql://fitmate:${DB_PASSWORD:?put DB_PASSWORD=... in .env}@db:5432/fitmate
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: fitmate
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: fitmate
+    volumes: ["data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fitmate"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+volumes:
+  data:
