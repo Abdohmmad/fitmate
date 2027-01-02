@@ -52,7 +52,9 @@ const at = (p, hash) => p.waitForFunction((h) => location.hash.startsWith(h), ha
 const sent = (p) => p.waitForFunction(() => JSON.parse(localStorage.getItem("fitmate-v2")).queue.length === 0);
 const store = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("fitmate-v2")));
 /** Parts of the page that stick out of the screen sideways */
-const sideways = (p) => p.evaluate(() => {
+const sideways = (p) => p.evaluate(async () => {
+  // a screen slides in: measure it where it stops
+  await Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})));
   const W = document.documentElement.clientWidth, out = document.documentElement.scrollWidth > W ? ["page " + document.documentElement.scrollWidth] : [];
   for (const e of document.querySelectorAll("#screen *, #tabs *")) { const r = e.getBoundingClientRect(); if (!r.width || !r.height || (r.right <= W + 1 && r.left >= -1)) continue; let q = e.parentElement; while (q && q.id !== "screen" && !/(auto|scroll|hidden|clip)/.test(getComputedStyle(q).overflowX)) q = q.parentElement; if (!q || q.id === "screen") out.push(e.tagName + "." + (e.className.baseVal ?? e.className)); }
   return out.slice(0, 5);

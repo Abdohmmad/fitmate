@@ -1,5 +1,5 @@
 /** Starts the app: collects the screens, opens the saved data, then asks the server for anything newer. */
-import { S, events, flush, pull, save } from "./store.js";
+import { S, events, flush, local, pull, save } from "./store.js";
 import { loadChanges } from "./exercises.js";
 import { lang, setLook, t } from "./i18n.js";
 import { toast } from "./ui.js";
@@ -24,7 +24,7 @@ add(start, setup, home, coach, train, library, log, camera, food, recovery, prog
 const look = () => { if (S.user && (S.profile.lang !== lang || S.profile.theme !== document.documentElement.dataset.theme)) setLook({ lang: S.profile.lang, theme: S.profile.theme }); };
 events.addEventListener("change", () => { look(); refresh(); });
 events.addEventListener("refused", () => toast(t("One change was not accepted, so the app went back to the saved copy")));
-events.addEventListener("sign-in", () => { S.user = null; save(); toast(t("Sign in again to keep saving")); go("#login"); });
+events.addEventListener("sign-in", () => { S.user = null; save(); if (local) return go("#welcome/1", true); toast(t("Sign in again to keep saving")); go("#login"); });
 
 render();
 const fresh = async () => {

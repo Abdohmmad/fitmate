@@ -4,6 +4,9 @@
  */
 import { addDays, iso, markRecords, recoveryScore, streak, sum } from "./logic.js";
 
+/** The copy on GitHub Pages runs its server inside the page (browser/page.js). null when there is a real server. */
+export const local = globalThis.fitmateServer ?? null;
+
 const KEY = "fitmate-v2";
 const EMPTY = { user: null, profile: {}, split: null, sessions: [], meals: [], recovery: {}, injuries: [], checks: [], weights: {}, shopping: [], chat: [], memories: [], queue: [], rest: null, seen: {} };
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
@@ -21,7 +24,7 @@ export class ApiError extends Error { constructor(code, status, data = {}) { sup
 export async function api(method, path, body) {
   let res;
   try {
-    res = await fetch("api/" + path, { method, headers: { "X-FitMate": "1", ...(body !== undefined && { "Content-Type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(45000) });
+    res = await (local?.fetch ?? fetch)("api/" + path, { method, headers: { "X-FitMate": "1", ...(body !== undefined && { "Content-Type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(45000) });
   } catch { throw new ApiError("offline", 0); }
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(out.error ?? "server", res.status, out);

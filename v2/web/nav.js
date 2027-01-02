@@ -3,7 +3,7 @@
  *  guest: open without an account. setup: open before the first plan. keep: never redrawn while it is open. */
 import { ic } from "./ui.js";
 import { countUp, buzz } from "./fx.js";
-import { S } from "./store.js";
+import { S, local } from "./store.js";
 import { t } from "./i18n.js";
 
 const screens = {}, actions = {};
@@ -36,7 +36,7 @@ export const refresh = () => { if (!now?.keep && !el.contains(document.activeEle
 /** Where the person may go: a guest sees the library, and a new person answers the questions first. */
 function allowed(name) {
   const s = screens[name];
-  if (!S.user) return s?.guest || !s ? null : "#login";
+  if (!S.user) return s?.guest || !s ? null : local ? "#welcome/1" : "#login";
   if (s?.guest === "only") return "#home";
   if (!S.profile.onboarded && !s?.setup && !s?.guest) return S.user.role === "admin" ? "#admin" : "#setup/gender"; // an admin may not train at all
   return null;

@@ -1,5 +1,5 @@
 /** The coach chat, talking instead of typing, and what the coach remembers. */
-import { S, api, flush, openSession, recoveryOn, save, saveSession, setRecovery, uid } from "../store.js";
+import { S, api, flush, local, openSession, recoveryOn, save, saveSession, setRecovery, uid } from "../store.js";
 import { EX } from "../exercises.js";
 import { iso, understand } from "../logic.js";
 import { count, lang, t } from "../i18n.js";
@@ -35,7 +35,7 @@ let lost = ""; // text that could not be sent goes back into the box
 const coach = {
   tab: "coach", keep: true,
   html: () => `<header class="head"><div class="grow"><h1>${t("Your coach")}</h1><small>${t(S.chat.findLast((m) => m.from_ === "coach")?.ai === false ? "Answering with the app's own rules" : "Training, food, sleep and recovery")}</small></div>${iconBtn("book", "#memories", t("What the coach remembers"), "sq")}${iconBtn("sliders", "#preferences", t("Preferences"), "sq")}</header>
-    <div class="msgs" aria-live="polite">${S.chat.length || waiting ? "" : `<div class="msg">${t("Hi {name}. I can see your plan, workouts, food and sleep. What do you need today?", { name: esc(S.user.name.split(" ")[0]) })}</div>`}${S.chat.map((m) => bubble(m)).join("")}${waiting ? `<div class="msg me pop-in" dir="auto">${esc(waiting)}</div><div class="msg typing pop-in" aria-label="${t("The coach is writing")}"><i></i><i></i><i></i></div>` : chips([t("What should I train today?"), t("What can I eat now?"), t("Something hurts")], [], "coach-ask")}</div>
+    ${local && (!local.key || local.refused) ? `<button class="row" data-go="#coach-ai">${ic("bolt")}<span class="grow"><b>${t(local.refused ? "Google did not accept the key" : "Turn on the AI")}</b><small>${t(local.refused ? "Add a new one to get AI answers again" : "Add a free Gemini key once, and the coach understands any question")}</small></span>${ic("next", 18)}</button>` : ""}<div class="msgs" aria-live="polite">${S.chat.length || waiting ? "" : `<div class="msg">${t("Hi {name}. I can see your plan, workouts, food and sleep. What do you need today?", { name: esc(S.user.name.split(" ")[0]) })}</div>`}${S.chat.map((m) => bubble(m)).join("")}${waiting ? `<div class="msg me pop-in" dir="auto">${esc(waiting)}</div><div class="msg typing pop-in" aria-label="${t("The coach is writing")}"><i></i><i></i><i></i></div>` : chips([t("What should I train today?"), t("What can I eat now?"), t("Something hurts")], [], "coach-ask")}</div>
     <form class="ask" data-submit="coach-send">${canListen() ? iconBtn("mic", "#voice", t("Talk"), "sq") : ""}<input name="t" maxlength="1000" aria-label="${t("Write to your coach")}" placeholder="${t("Write to your coach")}" autocomplete="off" /><button class="ibtn sq pri" aria-label="${t("Send")}" ${waiting ? "disabled" : ""}>${ic("send")}</button></form>`,
   mount: () => { if (S.chat.length > 2) scrollTo(0, document.body.scrollHeight); },
 };

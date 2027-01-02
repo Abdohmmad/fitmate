@@ -15,8 +15,16 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # version 1 (demo/) at the main address, version 2 under /v2/
+      - run: node v2/browser/build.mjs site
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: demo
+          path: site
       - uses: actions/deploy-pages@v4
         id: deploy

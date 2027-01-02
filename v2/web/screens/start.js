@@ -1,5 +1,5 @@
 /** Welcome, sign up, sign in and forgotten password. */
-import { S, api, signedIn } from "../store.js";
+import { S, api, local, signedIn, uid } from "../store.js";
 import { ar, lang, setLook, t } from "../i18n.js";
 import { btn, field, ic, iconBtn, photo, toast, top } from "../ui.js";
 import { go } from "../nav.js";
@@ -7,8 +7,9 @@ import { go } from "../nav.js";
 const ERRORS = {
   offline: "No internet connection. Try again when you are back online", wrong_login: "The email or password is not right", email_taken: "This email already has an account. Sign in instead",
   weak_password: "Use a password of 8 characters or more", too_many: "Too many tries. Wait a few minutes", wrong_code: "The code is wrong or too old", wrong_password: "The current password is not right",
-  last_admin: "This is the only admin account, so it cannot be deleted", no_ai: "The photo reader is not connected on this server yet", ai_failed: "The photo could not be read now. Try again or add the meal yourself",
+  last_admin: "This is the only admin account, so it cannot be deleted", no_ai: local ? "Turn on the AI first: Profile, then Coach AI" : "The photo reader is not connected on this server yet", ai_failed: "The photo could not be read now. Try again or add the meal yourself",
   ai_limit: "You used all of today's AI requests. They start again tomorrow", no_food: "I could not find food in this photo", no_label: "I could not read this label. Try closer and in better light", too_big: "This photo is too big",
+  bad_key: "Google did not accept this key. Copy it again, or make a new one", no_start: "This browser could not start the app. Update the browser, or open the link in Chrome",
 };
 const FIELDS = { name: "Check the name", email: "Check the email", password: "Check the password" };
 /** A sentence for an error of the server. */
@@ -31,13 +32,18 @@ const ON = [
 ];
 const welcome = { guest: "only", html(n) {
   const i = Math.min(3, Math.max(1, +n || 1)), [img, h, p] = ON[i - 1];
-  return `<div class="between on-top">${langBtn()}<button class="chip" data-go="#login">${t("Sign in")}</button></div><div class="onb"><div class="pic bleed">${photo(img)}</div><h1>${t(h)}</h1><p>${t(p)}</p>
-    <div class="dots">${[1, 2, 3].map((k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div></div>${btn(t(i < 3 ? "Continue" : "Create account"), i < 3 ? `#welcome/${i + 1}` : "#signup")}${btn(t("Look at the exercises first"), "#library", "ghost")}`;
+  return `<div class="between on-top">${langBtn()}${local ? "" : `<button class="chip" data-go="#login">${t("Sign in")}</button>`}</div><div class="onb"><div class="pic bleed">${photo(img)}</div><h1>${t(h)}</h1><p>${t(p)}</p>
+    <div class="dots">${[1, 2, 3].map((k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div></div>${btn(t(i < 3 ? "Continue" : local ? "Start" : "Create account"), i < 3 ? `#welcome/${i + 1}` : "#signup")}${btn(t("Look at the exercises first"), "#library", "ghost")}`;
 } };
-const signup = { guest: "only", cls: "auth", html: () => `<div class="pic">${photo("gym")}</div><div class="between on-top">${iconBtn("back", "back", t("Go back"))}${langBtn()}</div><h1 class="hero-title">${t("Create your account")}</h1>
+const accept = `<label class="check"><input type="checkbox" required /><span>${t("I accept the")} <a href="#info/terms">${t("terms")}</a> ${t("and the")} <a href="#info/privacy">${t("privacy rules")}</a></span></label>`;
+/** In the copy that runs in the browser there is nothing to sign in to: a name is enough. */
+const hello = { guest: "only", cls: "auth", html: () => `<div class="pic">${photo("gym")}</div><div class="between on-top">${iconBtn("back", "back", t("Go back"))}${langBtn()}</div><h1 class="hero-title">${t("What is your name?")}</h1>
+  <form class="glass" data-submit="hello">${field(t("Name"), `<input name="name" required maxlength="100" autocomplete="given-name" />`)}${accept}${error}${btn(t("Start"))}<small id="wait" role="status">${t("No account needed. What you write stays in this browser.")}</small></form>`,
+  mount(el) { const note = el.querySelector("#wait"); const late = setTimeout(() => { note.textContent = t("Getting the app ready. The first time takes a few seconds…"); }, 300); local.ready.then((ok) => { clearTimeout(late); note.textContent = ok ? t("No account needed. What you write stays in this browser.") : ""; if (!ok) el.querySelector(".form-error").textContent = why({ code: "no_start" }); }); } };
+const signup = local ? hello : { guest: "only", cls: "auth", html: () => `<div class="pic">${photo("gym")}</div><div class="between on-top">${iconBtn("back", "back", t("Go back"))}${langBtn()}</div><h1 class="hero-title">${t("Create your account")}</h1>
   <form class="glass" data-submit="signup">${field(t("Name"), `<input name="name" required maxlength="100" autocomplete="name" />`)}${mail()}${password(t("Password, 8 characters or more"), "new-password")}
-  <label class="check"><input type="checkbox" required /><span>${t("I accept the")} <a href="#info/terms">${t("terms")}</a> ${t("and the")} <a href="#info/privacy">${t("privacy rules")}</a></span></label>${error}${btn(t("Create account"))}</form><p class="center muted">${t("Already have an account?")} <button class="link" data-go="#login">${t("Sign in")}</button></p>` };
-const login = { guest: "only", cls: "auth", html: () => `<div class="pic">${photo("dumbbell")}</div><div class="between on-top">${iconBtn("back", "#welcome/1", t("Go back"))}${langBtn()}</div><h1 class="hero-title">${t("Welcome back")}</h1>
+  ${accept}${error}${btn(t("Create account"))}</form><p class="center muted">${t("Already have an account?")} <button class="link" data-go="#login">${t("Sign in")}</button></p>` };
+const login = { guest: "only", cls: "auth", html: () => local ? go("#signup", true) ?? null : `<div class="pic">${photo("dumbbell")}</div><div class="between on-top">${iconBtn("back", "#welcome/1", t("Go back"))}${langBtn()}</div><h1 class="hero-title">${t("Welcome back")}</h1>
   <form class="glass" data-submit="login">${mail()}${password(t("Password"), "current-password")}<button type="button" class="link" style="justify-self:end" data-go="#forgot">${t("Forgot your password?")}</button>${error}${btn(t("Sign in"))}</form>
   <p class="center muted">${t("No account yet?")} <button class="link" data-go="#signup">${t("Create account")}</button></p>` };
 let asked = "", byMail = true;
@@ -51,6 +57,10 @@ const enter = async (user) => { await signedIn(user); go(S.profile.onboarded ? "
 export const actions = {
   "other-lang": () => setLook({ lang: ar ? "en" : "ar" }),
   "signup": (_, f) => submit(f, async (d) => enter((await api("POST", "auth/register", { ...d, language: lang })).user)),
+  "hello": (_, f) => submit(f, async (d) => {
+    navigator.storage?.persist?.().catch(() => {}); // asks the browser not to clear the data by itself
+    await enter((await api("POST", "auth/register", { name: d.name, email: "me@this.device", password: uid() + uid(), language: lang })).user);
+  }),
   "login": (_, f) => submit(f, async (d) => enter((await api("POST", "auth/login", d)).user)),
   "forgot": (_, f) => submit(f, async (d) => { asked = d.email; byMail = (await api("POST", "auth/forgot", d)).mail; go("#reset"); }),
   "reset": (_, f) => submit(f, async (d) => { await enter((await api("POST", "auth/reset", d)).user); toast(t("Your password was changed")); }),
